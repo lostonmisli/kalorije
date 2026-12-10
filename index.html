@@ -97,6 +97,7 @@ input,select{font-size:16px;min-height:48px;border-radius:14px;border:1px solid 
 .exi i{width:44px;height:44px;border-radius:10px;background:var(--card) center/cover no-repeat;display:flex;align-items:center;justify-content:center;font:700 18px 'Space Grotesk',sans-serif;font-style:normal;color:var(--mut)}
 .exi b{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .exi span{font-size:13px;color:var(--mut);white-space:nowrap}
+.srch{margin-top:12px}.srch input{background:var(--card)}
 .chipw{position:relative;margin-top:12px}
 .chips{display:flex;gap:6px;overflow-x:auto;padding:2px 0 10px;scroll-snap-type:x proximity;cursor:grab;scrollbar-width:thin;scrollbar-color:var(--mut) transparent;touch-action:pan-x pan-y}
 .chips::-webkit-scrollbar{height:4px}.chips::-webkit-scrollbar-thumb{background:var(--mut);border-radius:9px}
@@ -130,6 +131,7 @@ input,select{font-size:16px;min-height:48px;border-radius:14px;border:1px solid 
   </form>
   <div class="ex"><p class="mut" id="extitle">Postojeći proizvodi — klikni za uređivanje</p><div id="exlist"></div></div>
 </details>
+<div class="srch"><input id="q" type="search" placeholder="Traži proizvod…" aria-label="Traži proizvod" autocomplete="off"></div>
 <div class="chipw"><div class="chips" id="chips"></div></div>
 <form class="box quick" id="qform" autocomplete="off">
   <div><b>Ostalo</b><span class="mut sub">Neodređeni proizvod — upiši dijelove obroka i njihove kalorije</span></div>
@@ -237,7 +239,8 @@ let sb=null,K='',ready=false,editing=false,undoFn=null,tt=null;
 const synced={};
 const uid=()=>crypto.randomUUID?crypto.randomUUID():Date.now().toString(36)+Math.random().toString(36).slice(2);
 const daysAgo=n=>{const d=new Date();d.setDate(d.getDate()-n);return key(d)};
-let sel=today(),tab='food',cat='Sve',eid=null,img='';
+let sel=today(),tab='food',cat=null,q='',eid=null,img='';
+const norm=t=>String(t).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/đ/g,'d');
 
 function loadLocal(){try{const j=JSON.parse(localStorage.getItem('kv-data-'+K)||'null');if(j&&j.products)S=j}catch(e){}}
 function saveLocal(){try{localStorage.setItem('kv-data-'+K,JSON.stringify(S))}catch(e){}}
@@ -286,17 +289,18 @@ function render(){
   $('#wleft').textContent=d.water>=st.water?'Cilj ispunjen':'Još '+(st.water-d.water)+' ml';
   $('#wplus').textContent='+ čaša ('+st.glass+' ml)';
   $('#cups').innerHTML=Array.from({length:Math.max(n,f)},(_,i)=>'<span class="cup'+(i<f?' on':'')+'"></span>').join('');
-  const cats=CATS[tab];if(cat!=='Sve'&&!cats.includes(cat))cat='Sve';
+  const cats=CATS[tab];if(cat&&!cats.includes(cat))cat=null;
   const ch=$('#chips'),sl=ch.scrollLeft;
-  ch.innerHTML=['Sve',...cats].map(c=>'<button data-cat="'+esc(c)+'" class="'+(c===cat?'on':'')+'">'+esc(c)+'</button>').join('');
+  ch.innerHTML=cats.map(c=>'<button data-cat="'+esc(c)+'" class="'+(c===cat?'on':'')+'">'+esc(c)+'</button>').join('');
   ch.scrollLeft=sl;
   $('#ptitle').textContent=tab==='food'?'Moja hrana':'Moja pića';
   const cnt={};for(const i of d.items)if(i.pid)cnt[i.pid]=(cnt[i.pid]||0)+1;
-  const ps=Object.entries(S.products).filter(([,p])=>p.type===tab&&(cat==='Sve'||p.cat===cat)).sort(byPos);
+  const qn=norm(q.trim());
+  const ps=qn?Object.entries(S.products).filter(([,p])=>p.type===tab&&norm(p.name).includes(qn)).sort((a,b)=>a[1].name.localeCompare(b[1].name,'hr')):cat?Object.entries(S.products).filter(([,p])=>p.type===tab&&p.cat===cat).sort(byPos):[];
   $('#prods').className=editing?'editing':'';
   $('#prods').innerHTML=ps.length?'<div class="grid">'+ps.map(([id,p])=>{const im=okImg(p.img);
-    return '<button class="prod" data-id="'+esc(id)+'"><span class="im"'+(im?' style="background-image:url(\''+esc(im)+'\')"':'')+'>'+(im?'':esc(p.name.charAt(0).toUpperCase()))+'</span><span class="tx"><b>'+esc(p.name)+'</b><span>'+(p.pk?kOf(p)+' kcal · 1 kom':p.g>0?kOf(p)+' kcal · '+esc(p.g)+(p.type==='drink'?' ml':' g'):'Upisuješ sam koliko')+'</span><span>'+(p.pk?'po komadu':esc(p.per100)+' kcal / 100'+(p.type==='drink'?' ml':' g'))+'</span></span>'+(cnt[id]&&!editing?'<span class="n">×'+cnt[id]+'</span>':'')+'</button>'}).join('')+'</div>':'<div class="empty">'+(cat==='Sve'?'Dodaj prvi proizvod u postavkama iznad.':'Nema ničega u kategoriji '+esc(cat)+'.')+'</div>';
-  const pc=$('#pcat'),cur=pc.value,want=cats.includes(cur)?cur:(cat!=='Sve'?cat:cats[0]);
+    return '<button class="prod" data-id="'+esc(id)+'"><span class="im"'+(im?' style="background-image:url(\''+esc(im)+'\')"':'')+'>'+(im?'':esc(p.name.charAt(0).toUpperCase()))+'</span><span class="tx"><b>'+esc(p.name)+'</b><span>'+(p.pk?kOf(p)+' kcal · 1 kom':p.g>0?kOf(p)+' kcal · '+esc(p.g)+(p.type==='drink'?' ml':' g'):'Upisuješ sam koliko')+'</span><span>'+(p.pk?'po komadu':esc(p.per100)+' kcal / 100'+(p.type==='drink'?' ml':' g'))+'</span></span>'+(cnt[id]&&!editing?'<span class="n">×'+cnt[id]+'</span>':'')+'</button>'}).join('')+'</div>':'<div class="empty">'+(qn?'Nema proizvoda za „'+esc(q.trim())+'”.':!cat?'Odaberi kategoriju iznad.':'Nema ničega u kategoriji '+esc(cat)+'.')+'</div>';
+  const pc=$('#pcat'),cur=pc.value,want=cats.includes(cur)?cur:(cat||cats[0]);
   pc.innerHTML=cats.map(c=>'<option'+(c===want?' selected':'')+'>'+esc(c)+'</option>').join('');
   $('#stitle').textContent=eid?'Postavke proizvoda — uređuješ: '+(S.products[eid]?.name||''):'Postavke proizvoda — dodaj novi';
   $('#pdel').hidden=$('#pcancel').hidden=!eid;
@@ -327,7 +331,7 @@ function loadForm(id){const p=S.products[id];eid=id;img=okImg(p.img);$('#pname')
  ch.addEventListener('pointerdown',e=>{if(e.pointerType!=='mouse')return;down=true;moved=false;sx=e.clientX;sl=ch.scrollLeft});
  window.addEventListener('pointermove',e=>{if(!down)return;const dx=e.clientX-sx;if(Math.abs(dx)>4){moved=true;ch.classList.add('drag')}ch.scrollLeft=sl-dx});
  window.addEventListener('pointerup',()=>{down=false;ch.classList.remove('drag')});
- ch.addEventListener('click',e=>{if(moved){moved=false;e.stopPropagation();return}const b=e.target.closest('[data-cat]');if(b){cat=b.dataset.cat;render();b.scrollIntoView&&$('#chips [data-cat="'+CSS.escape(cat)+'"]')?.scrollIntoView({inline:'nearest',block:'nearest'})}},true);
+ ch.addEventListener('click',e=>{if(moved){moved=false;e.stopPropagation();return}const b=e.target.closest('[data-cat]');if(b){cat=b.dataset.cat;q='';$('#q').value='';render();b.scrollIntoView&&$('#chips [data-cat="'+CSS.escape(cat)+'"]')?.scrollIntoView({inline:'nearest',block:'nearest'})}},true);
 }
 
 $('#prods').addEventListener('click',e=>{
@@ -341,10 +345,11 @@ $('#prods').addEventListener('click',e=>{
   if(!(p.g>0)){openG(id);return}
   addP(id,p.g);
 });
-document.querySelector('.tabs').addEventListener('click',e=>{const b=e.target.closest('[data-tab]');if(b&&b.dataset.tab!==tab){tab=b.dataset.tab;cat='Sve';editing=false;clearForm();render();$('#chips').scrollLeft=0}});
+document.querySelector('.tabs').addEventListener('click',e=>{const b=e.target.closest('[data-tab]');if(b&&b.dataset.tab!==tab){tab=b.dataset.tab;cat=null;q='';$('#q').value='';editing=false;clearForm();render();$('#chips').scrollLeft=0}});
 document.querySelector('.theme').addEventListener('click',e=>{const b=e.target.closest('[data-mode]');if(!b)return;setMode(b.dataset.mode);render();if(ready&&K){S.settings={...DEF,...S.settings,theme:b.dataset.mode};put('settings',S.settings)}});
 $('#days').addEventListener('click',e=>{const b=e.target.closest('[data-day]');if(b){sel=b.dataset.day;render();window.scrollTo({top:0,behavior:'smooth'})}});
 $('#edit').addEventListener('click',()=>{editing=!editing;if(!editing)clearForm();render()});
+$('#q').addEventListener('input',()=>{q=$('#q').value;render()});
 $('#ppk').addEventListener('change',pkView);$('#p100').addEventListener('input',calcK);$('#pg').addEventListener('input',calcK);
 $('#pimg').addEventListener('change',()=>{
   const f=$('#pimg').files[0];if(!f)return;
