@@ -262,7 +262,7 @@ const total=k=>(S.days[k]?.items||[]).reduce((a,i)=>a+i.k,0);
 const kOf=p=>p.pk?Math.round(p.kk):Math.round(p.per100*p.g/100);
 const kcalFor=(p,q)=>p.pk?Math.round(p.kk*q):Math.round(p.per100*q/100);
 const qLbl=(p,q)=>p.pk?q+' kom':q+(p.type==='drink'?' ml':' g');
-const okImg=s=>typeof s==='string'&&(/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(s)||/^https:\/\/[^\s'"()<>\\]+$/.test(s.trim()))?s.trim():'';
+const okImg=v=>{if(typeof v!=='string')return'';const s=v.trim();if(/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(s))return s;if(/^https:\/\/[^\s<>]+$/.test(s.replace(/ /g,'%20')))return s.replace(/[ ()'"\\]/g,c=>'%'+c.charCodeAt(0).toString(16).toUpperCase().padStart(2,'0'));return''};
 function setMode(m){document.documentElement.dataset.mode=m;try{localStorage.setItem('kv-mode',m)}catch(e){}}
 
 function render(){
@@ -294,7 +294,7 @@ function render(){
   const ps=Object.entries(S.products).filter(([,p])=>p.type===tab&&(cat==='Sve'||p.cat===cat)).sort((a,b)=>a[1].name.localeCompare(b[1].name,'hr'));
   $('#prods').className=editing?'editing':'';
   $('#prods').innerHTML=ps.length?'<div class="grid">'+ps.map(([id,p])=>{const im=okImg(p.img);
-    return '<button class="prod" data-id="'+esc(id)+'"><span class="im"'+(im?' style="background-image:url(\''+im+'\')"':'')+'>'+(im?'':esc(p.name.charAt(0).toUpperCase()))+'</span><span class="tx"><b>'+esc(p.name)+'</b><span>'+(p.pk?kOf(p)+' kcal · 1 kom':p.g>0?kOf(p)+' kcal · '+esc(p.g)+(p.type==='drink'?' ml':' g'):'Upisuješ sam koliko')+'</span><span>'+(p.pk?'po komadu':esc(p.per100)+' kcal / 100'+(p.type==='drink'?' ml':' g'))+'</span></span>'+(cnt[id]&&!editing?'<span class="n">×'+cnt[id]+'</span>':'')+'</button>'}).join('')+'</div>':'<div class="empty">'+(cat==='Sve'?'Dodaj prvi proizvod u postavkama iznad.':'Nema ničega u kategoriji '+esc(cat)+'.')+'</div>';
+    return '<button class="prod" data-id="'+esc(id)+'"><span class="im"'+(im?' style="background-image:url(\''+esc(im)+'\')"':'')+'>'+(im?'':esc(p.name.charAt(0).toUpperCase()))+'</span><span class="tx"><b>'+esc(p.name)+'</b><span>'+(p.pk?kOf(p)+' kcal · 1 kom':p.g>0?kOf(p)+' kcal · '+esc(p.g)+(p.type==='drink'?' ml':' g'):'Upisuješ sam koliko')+'</span><span>'+(p.pk?'po komadu':esc(p.per100)+' kcal / 100'+(p.type==='drink'?' ml':' g'))+'</span></span>'+(cnt[id]&&!editing?'<span class="n">×'+cnt[id]+'</span>':'')+'</button>'}).join('')+'</div>':'<div class="empty">'+(cat==='Sve'?'Dodaj prvi proizvod u postavkama iznad.':'Nema ničega u kategoriji '+esc(cat)+'.')+'</div>';
   const pc=$('#pcat'),cur=pc.value,want=cats.includes(cur)?cur:(cat!=='Sve'?cat:cats[0]);
   pc.innerHTML=cats.map(c=>'<option'+(c===want?' selected':'')+'>'+esc(c)+'</option>').join('');
   $('#stitle').textContent=eid?'Postavke proizvoda — uređuješ: '+(S.products[eid]?.name||''):'Postavke proizvoda — dodaj novi';
@@ -303,7 +303,7 @@ function render(){
   const pic=$('#pic');pic.classList.toggle('has',!!img);pic.style.backgroundImage=img?'url("'+img+'")':'';pic.textContent=img?'Promijeni sliku':'Dodaj sliku';
   calcK();
   const ex=Object.entries(S.products).filter(([,p])=>p.type===tab).sort((a,b)=>a[1].name.localeCompare(b[1].name,'hr'));
-  $('#exlist').innerHTML=ex.length?ex.map(([id,p])=>{const im=okImg(p.img);return '<button type="button" class="exi'+(id===eid?' on':'')+'" data-eid="'+esc(id)+'"><i'+(im?' style="background-image:url(\''+im+'\')"':'')+'>'+(im?'':esc(p.name.charAt(0).toUpperCase()))+'</i><b>'+esc(p.name)+'</b><span>'+(p.shared?'za sve · u bazi':p.pk?esc(p.kk)+' kcal/kom':esc(p.per100)+' kcal/100')+'</span></button>'}).join(''):'<p class="mut">Još nemaš proizvoda.</p>';
+  $('#exlist').innerHTML=ex.length?ex.map(([id,p])=>{const im=okImg(p.img);return '<button type="button" class="exi'+(id===eid?' on':'')+'" data-eid="'+esc(id)+'"><i'+(im?' style="background-image:url(\''+esc(im)+'\')"':'')+'>'+(im?'':esc(p.name.charAt(0).toUpperCase()))+'</i><b>'+esc(p.name)+'</b><span>'+(p.shared?'za sve · u bazi':p.pk?esc(p.kk)+' kcal/kom':esc(p.per100)+' kcal/100')+'</span></button>'}).join(''):'<p class="mut">Još nemaš proizvoda.</p>';
   $('#ltitle').textContent=isT?'Pojedeno danas':'Pojedeno tog dana';
   $('#log').innerHTML=d.items.length?d.items.map((i,x)=>'<li><time>'+esc(i.t)+'</time><span>'+esc(i.n)+(i.c?'<small>'+esc(i.c)+'</small>':'')+'</span><span class="k">'+esc(i.k)+' kcal</span><button data-rm="'+x+'" aria-label="Makni">×</button></li>').join(''):'<li class="mut" style="display:block;padding:14px 0">Još ništa.</li>';
   $('#edit').textContent=editing?'Gotovo':'Uredi';$('#edit').classList.toggle('on',editing);
