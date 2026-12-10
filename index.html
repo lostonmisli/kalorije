@@ -6,7 +6,7 @@
 <meta name="claude:search" content="Mobilna aplikacija za praćenje kalorija i vode s dvije velike kartice, Hrana i Piće. Proizvode upišeš sa slikom, kalorijama na 100 g i kategorijom, pa ih klikaš kao na meniju brze hrane — svaki klik doda još jednu porciju u dnevni brojač. Dolje biraš dan i vidiš traku kalorija; crna i bijela tema.">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
-<script>/*auto-update*/(function(){var V='1796918004';try{fetch(location.pathname+'?nc='+Date.now(),{cache:'no-store'}).then(function(r){return r.text()}).then(function(t){var m=t.match(/var V='([^']+)'/);if(m&&m[1]!==V&&m[1]!=='APPVER'){var u=new URL(location.href);if(u.searchParams.get('v')!==m[1]){u.searchParams.set('v',m[1]);location.replace(u.toString())}}}).catch(function(){})}catch(e){}})();</script>
+<script>/*auto-update*/(function(){var V='1796918115';try{fetch(location.pathname+'?nc='+Date.now(),{cache:'no-store'}).then(function(r){return r.text()}).then(function(t){var m=t.match(/var V='([^']+)'/);if(m&&m[1]!==V&&m[1]!=='APPVER'){var u=new URL(location.href);if(u.searchParams.get('v')!==m[1]){u.searchParams.set('v',m[1]);location.replace(u.toString())}}}).catch(function(){})}catch(e){}})();</script>
 <script>try{document.documentElement.dataset.mode=localStorage.getItem('kv-mode')||'dark'}catch(e){document.documentElement.dataset.mode='dark'}</script>
 <style>
 /* VOICE: osobni alat, miran i brz, jedna ruka na mobitelu
@@ -316,8 +316,7 @@ function render(){
   const ps=drink?Object.entries(S.products).filter(([,p])=>p.type==='drink').sort(byPos):qn?Object.entries(S.products).filter(([,p])=>p.type===tab&&norm(p.name).includes(qn)).sort((a,b)=>a[1].name.localeCompare(b[1].name,'hr')):cat?Object.entries(S.products).filter(([,p])=>p.type===tab&&p.cat===cat).sort(byPos):[];
   $('#prods').className=editing?'editing':'';
   $('#prods').innerHTML=(ps.length||drink)?'<div class="grid">'+ps.map(([id,p])=>{const im=okImg(p.img);
-    const stp=(p.pk||p.type==='drink')&&!editing;
-    return '<div class="prod" role="button" tabindex="0" data-id="'+esc(id)+'"><span class="im"'+(im?' style="background-image:url(\''+esc(im)+'\')"':'')+'>'+(im?'':esc(p.name.charAt(0).toUpperCase()))+'</span><span class="tx"><b>'+esc(p.name)+'</b><span>'+(p.type==='drink'?esc(p.g)+' ml':p.pk?kOf(p)+' kcal · 1 kom':p.g>0?kOf(p)+' kcal · '+esc(p.g)+(p.type==='drink'?' ml':' g'):'Prilagođeno')+'</span><span>'+(p.type==='drink'?'':p.pk?'po komadu':esc(p.per100)+' kcal / 100'+(p.type==='drink'?' ml':' g'))+'</span></span>'+(stp?'<span class="stp"><button type="button" data-dec aria-label="Jedan manje">‹</button><b>'+(cnt[id]||0)+'</b><button type="button" data-inc aria-label="Jedan više">›</button></span>':(cnt[id]&&!editing?'<span class="n">×'+cnt[id]+'</span>':''))+'</div>'}).join('')+(drink?'<button class="prod" data-ostalo="1"><span class="im">+</span><span class="tx"><b>Ostalo</b><span></span><span></span></span></button>':'')+'</div>':'<div class="empty">'+(qn?'Nema proizvoda za „'+esc(q.trim())+'”.':!cat?'Odaberi kategoriju iznad.':'Nema ničega u kategoriji '+esc(cat)+'.')+'</div>';
+    return '<div class="prod" role="button" tabindex="0" data-id="'+esc(id)+'"><span class="im"'+(im?' style="background-image:url(\''+esc(im)+'\')"':'')+'>'+(im?'':esc(p.name.charAt(0).toUpperCase()))+'</span><span class="tx"><b>'+esc(p.name)+'</b><span>'+(p.type==='drink'?esc(p.g)+' ml':p.pk?kOf(p)+' kcal · 1 kom':p.g>0?kOf(p)+' kcal · '+esc(p.g)+(p.type==='drink'?' ml':' g'):'Prilagođeno')+'</span><span>'+(p.type==='drink'?'':p.pk?'po komadu':esc(p.per100)+' kcal / 100'+(p.type==='drink'?' ml':' g'))+'</span></span>'+(cnt[id]&&!editing?'<span class="n">×'+cnt[id]+'</span>':'')+'</div>'}).join('')+(drink?'<button class="prod" data-ostalo="1"><span class="im">+</span><span class="tx"><b>Ostalo</b><span></span><span></span></span></button>':'')+'</div>':'<div class="empty">'+(qn?'Nema proizvoda za „'+esc(q.trim())+'”.':!cat?'Odaberi kategoriju iznad.':'Nema ničega u kategoriji '+esc(cat)+'.')+'</div>';
   const pc=$('#pcat'),cur=pc.value,want=cats.includes(cur)?cur:(cat||cats[0]);
   pc.innerHTML=cats.map(c=>'<option'+(c===want?' selected':'')+'>'+esc(c)+'</option>').join('');
   $('#stitle').textContent=eid?'Postavke proizvoda — uređuješ: '+(S.products[eid]?.name||''):'Postavke proizvoda — dodaj novi';
@@ -355,13 +354,13 @@ function loadForm(id){const p=S.products[id];eid=id;img=okImg(p.img);$('#pname')
 $('#prods').addEventListener('click',e=>{
   if(!guard())return;
   const b=e.target.closest('.prod');if(!b)return;
-  const sd=e.target.closest('[data-dec]'),si=e.target.closest('[data-inc]');
-  if(sd||si){held=false;const p=S.products[b.dataset.id];if(!p)return;if(si){if(p.type==='drink')addW(p.name,p.g,b.dataset.id);else addP(b.dataset.id,1)}else decP(b.dataset.id);return}
   if(b.dataset.ostalo){if(held){held=false;return}openW(null);return}
   const id=b.dataset.id,p=S.products[id];if(!p)return;
   if(editing&&p.shared){toast('Ovaj proizvod je za sve korisnike — mijenja se u bazi');return}
   if(editing){loadForm(id);$('#sett').open=true;render();$('#pcat').value=p.cat;$('#sett').scrollIntoView({behavior:'smooth',block:'start'});return}
   if(held){held=false;return}
+  const imEl=e.target.closest('.im');
+  if(imEl&&(p.pk||p.type==='drink')){const r=imEl.getBoundingClientRect();if(e.clientX<r.left+r.width/2){decP(id);return}}
   if(p.type==='drink'){addW(p.name,p.g,id);return}
   if(p.pk){addP(id,1);return}
   if(!(p.g>0)){openG(id);return}
