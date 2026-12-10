@@ -6,7 +6,7 @@
 <meta name="claude:search" content="Mobilna aplikacija za praćenje kalorija i vode s dvije velike kartice, Hrana i Piće. Proizvode upišeš sa slikom, kalorijama na 100 g i kategorijom, pa ih klikaš kao na meniju brze hrane — svaki klik doda još jednu porciju u dnevni brojač. Dolje biraš dan i vidiš traku kalorija; crna i bijela tema.">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
-<script>/*auto-update*/(function(){var V='1796916134';try{fetch(location.pathname+'?nc='+Date.now(),{cache:'no-store'}).then(function(r){return r.text()}).then(function(t){var m=t.match(/var V='([^']+)'/);if(m&&m[1]!==V&&m[1]!=='APPVER'){var u=new URL(location.href);if(u.searchParams.get('v')!==m[1]){u.searchParams.set('v',m[1]);location.replace(u.toString())}}}).catch(function(){})}catch(e){}})();</script>
+<script>/*auto-update*/(function(){var V='1796916179';try{fetch(location.pathname+'?nc='+Date.now(),{cache:'no-store'}).then(function(r){return r.text()}).then(function(t){var m=t.match(/var V='([^']+)'/);if(m&&m[1]!==V&&m[1]!=='APPVER'){var u=new URL(location.href);if(u.searchParams.get('v')!==m[1]){u.searchParams.set('v',m[1]);location.replace(u.toString())}}}).catch(function(){})}catch(e){}})();</script>
 <script>try{document.documentElement.dataset.mode=localStorage.getItem('kv-mode')||'dark'}catch(e){document.documentElement.dataset.mode='dark'}</script>
 <style>
 /* VOICE: osobni alat, miran i brz, jedna ruka na mobitelu
@@ -44,7 +44,7 @@ input,select{font-size:16px;min-height:48px;border-radius:14px;border:1px solid 
 .bar i{display:block;height:100%;background:var(--ink);width:0;transition:width .35s ease}
 .row{display:flex;justify-content:space-between;gap:12px;margin-top:8px;font-size:15px;white-space:nowrap}
 </style>
-<header class="top"><div><h1 id="dtitle">Danas</h1><p class="mut" id="date"></p><p class="who"><span id="uname"></span> · <button id="uchg">Promijeni</button></p></div>
+<header class="top"><div><h1 id="dtitle"></h1><p class="mut" id="date"></p><p class="who"><span id="uname"></span> · <button id="uchg">Promijeni</button></p></div>
 <div class="theme" role="group" aria-label="Tema"><button data-mode="light">Bijela</button><button data-mode="dark">Crna</button></div></header>
 <section aria-label="Kalorije">
   <div class="big" id="kcal">0<small>kcal</small></div>
@@ -279,8 +279,8 @@ function setMode(m){document.documentElement.dataset.mode=m;try{localStorage.set
 function render(){
   const st={...DEF,...S.settings},d=S.days[sel]||{items:[],water:0},isT=sel===today();
   const dt=parse(sel),yest=key(new Date(Date.now()-864e5))===sel;
-  $('#dtitle').textContent=isT?'Danas':yest?'Jučer':dt.toLocaleDateString('hr-HR',{weekday:'long'}).replace(/^./,c=>c.toUpperCase());
-  $('#date').textContent=dt.toLocaleDateString('hr-HR',{weekday:'long',day:'numeric',month:'long'});
+  $('#dtitle').textContent=dt.toLocaleDateString('hr-HR',{weekday:'long'}).replace(/^./,c=>c.toUpperCase());
+  $('#date').textContent=dt.toLocaleDateString('hr-HR',{day:'numeric',month:'long',year:'numeric'});
   for(const b of document.querySelectorAll('.theme button'))b.classList.toggle('on',b.dataset.mode===document.documentElement.dataset.mode);
   const dw=(S.days[sel]||{}).water||0;
   if(tab==='drink'){const lw=st.water-dw;
