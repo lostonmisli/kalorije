@@ -99,10 +99,8 @@ input,select{font-size:16px;min-height:48px;border-radius:14px;border:1px solid 
 .exi span{font-size:13px;color:var(--mut);white-space:nowrap}
 .srch{margin-top:12px}.srch input{background:var(--card)}
 .chipw{position:relative;margin-top:12px}
-.chips{display:flex;gap:6px;overflow-x:auto;padding:2px 0 10px;scroll-snap-type:x proximity;cursor:grab;scrollbar-width:thin;scrollbar-color:var(--mut) transparent;touch-action:pan-x pan-y}
-.chips::-webkit-scrollbar{height:4px}.chips::-webkit-scrollbar-thumb{background:var(--mut);border-radius:9px}
-.chips.drag{cursor:grabbing;scroll-snap-type:none}
-.chips button{flex:none;min-height:42px;border-radius:99px;padding:0 16px;font-size:15px;white-space:nowrap;scroll-snap-align:start}
+.chips{display:flex;flex-wrap:wrap;gap:6px;padding:2px 0 10px}
+.chips button{flex:1 1 auto;min-height:42px;border-radius:99px;padding:0 14px;font-size:15px;white-space:nowrap}
 .chips button.on{background:var(--ink);color:var(--inv);border-color:var(--ink)}
 .quick{display:grid;gap:8px;margin-top:4px}
 .quick b{display:block}.quick .sub{font-size:13px}
