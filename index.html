@@ -6,7 +6,7 @@
 <meta name="claude:search" content="Mobilna aplikacija za praćenje kalorija i vode s dvije velike kartice, Hrana i Piće. Proizvode upišeš sa slikom, kalorijama na 100 g i kategorijom, pa ih klikaš kao na meniju brze hrane — svaki klik doda još jednu porciju u dnevni brojač. Dolje biraš dan i vidiš traku kalorija; crna i bijela tema.">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
-<script>/*auto-update*/(function(){var V='1796916415';try{fetch(location.pathname+'?nc='+Date.now(),{cache:'no-store'}).then(function(r){return r.text()}).then(function(t){var m=t.match(/var V='([^']+)'/);if(m&&m[1]!==V&&m[1]!=='APPVER'){var u=new URL(location.href);if(u.searchParams.get('v')!==m[1]){u.searchParams.set('v',m[1]);location.replace(u.toString())}}}).catch(function(){})}catch(e){}})();</script>
+<script>/*auto-update*/(function(){var V='1796916426';try{fetch(location.pathname+'?nc='+Date.now(),{cache:'no-store'}).then(function(r){return r.text()}).then(function(t){var m=t.match(/var V='([^']+)'/);if(m&&m[1]!==V&&m[1]!=='APPVER'){var u=new URL(location.href);if(u.searchParams.get('v')!==m[1]){u.searchParams.set('v',m[1]);location.replace(u.toString())}}}).catch(function(){})}catch(e){}})();</script>
 <script>try{document.documentElement.dataset.mode=localStorage.getItem('kv-mode')||'dark'}catch(e){document.documentElement.dataset.mode='dark'}</script>
 <style>
 /* VOICE: osobni alat, miran i brz, jedna ruka na mobitelu
@@ -368,8 +368,8 @@ $('#ppk').addEventListener('change',pkView);$('#p100').addEventListener('input',
 $('#pimg').addEventListener('change',()=>{
   const f=$('#pimg').files[0];if(!f)return;
   const url=URL.createObjectURL(f),im=new Image();
-  im.onload=()=>{const s=220,c=document.createElement('canvas');c.width=c.height=s;const m=Math.min(im.width,im.height);
-    c.getContext('2d').drawImage(im,(im.width-m)/2,(im.height-m)/2,m,m,0,0,s,s);img=c.toDataURL('image/jpeg',.72);URL.revokeObjectURL(url);render()};
+  im.onload=()=>{const M=320,r=Math.min(1,M/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.round(im.width*r);c.height=Math.round(im.height*r);const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);
+    x.drawImage(im,0,0,c.width,c.height);img=c.toDataURL('image/jpeg',.72);URL.revokeObjectURL(url);render()};
   im.onerror=()=>{status('Ta slika se ne može otvoriti');URL.revokeObjectURL(url)};im.src=url;
 });
 $('#pform').addEventListener('submit',e=>{
