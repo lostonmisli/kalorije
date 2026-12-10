@@ -61,6 +61,7 @@ input,select{font-size:16px;min-height:48px;border-radius:14px;border:1px solid 
 .cups{display:flex;flex-wrap:wrap;gap:6px;margin:14px 0}
 .cup{width:22px;height:30px;border:2px solid var(--ink);border-top:0;border-radius:0 0 6px 6px;position:relative;overflow:hidden;opacity:.35}
 .cup.on{opacity:1}.cup.on::after{content:"";position:absolute;inset:6px 0 0;background:var(--ink)}
+.wgo{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.wgo input{width:96px;min-height:40px;text-align:right}.wgo #wleft{margin-left:auto}
 .wbtn{display:grid;grid-template-columns:1fr 2fr;gap:8px}
 .wbtn button{background:var(--bg)}
 </style>
@@ -68,8 +69,7 @@ input,select{font-size:16px;min-height:48px;border-radius:14px;border:1px solid 
 <section id="waterbox" class="box" aria-label="Voda" hidden>
   <div class="wtop"><span>Voda</span><b id="wml">0 ml</b></div>
   <div class="cups" id="cups"></div>
-  <div class="row" style="margin:0 0 12px"><span class="mut" id="wgoal">Cilj 2500 ml</span><span class="mut" id="wleft"></span></div>
-  <div class="wbtn"><button id="wminus" aria-label="Makni čašu">− čaša</button><button class="pri" id="wplus">+ čaša (250 ml)</button></div>
+  <div class="wgo"><label for="wgoalin">Cilj</label><input id="wgoalin" inputmode="numeric" aria-label="Dnevni cilj vode u ml"><span>ml</span><span class="mut" id="wleft"></span></div>
 </section>
 
 <style>
@@ -117,7 +117,8 @@ input,select{font-size:16px;min-height:48px;border-radius:14px;border:1px solid 
     <label class="pic" id="pic" for="pimg">Dodaj sliku</label>
     <input type="file" id="pimg" accept="image/*" hidden>
     <label>Naziv<input id="pname" maxlength="40" required></label>
-    <label>Kategorija<select id="pcat"></select></label>
+    <label id="pcatl">Kategorija<select id="pcat"></select></label>
+    <label id="pmll" hidden>Količina (ml)<input id="pml" inputmode="numeric"></label>
     <label class="chk"><input type="checkbox" id="ppk"> Po komadu</label>
     <label class="kk" id="kkl" hidden>kcal po komadu<input id="pkk" inputmode="decimal"></label>
     <div class="two" id="ptwo">
@@ -167,6 +168,7 @@ input,select{font-size:16px;min-height:48px;border-radius:14px;border:1px solid 
 </style>
 <div class="hd"><h2 id="ptitle">Moja hrana</h2><button id="edit">Uredi</button></div>
 <div id="prods"></div>
+<section id="wlogbox" hidden><h2>Popijeno</h2><ul class="log" id="wlog"></ul></section>
 
 <style>
 .log{list-style:none;margin:0;padding:0;border-top:1px solid var(--line)}
@@ -249,15 +251,21 @@ function put(k,v){saveLocal();if(!sb)return;
   if(k==='settings')sb.from('postavke').upsert({korisnik:K,cilj_kcal:v.kcal,cilj_voda:v.water,casa_ml:v.glass,tema:v.theme||null}).then(chk).catch(fail);
   else sb.from('proizvodi').upsert({id:k,korisnik:K,naziv:v.name,kcal_100g:v.per100,gramaza:v.g,po_komadu:!!v.pk,kcal_komad:v.pk?v.kk:null,vrsta:v.type,kategorija:v.cat,slika:v.img||null}).then(chk).catch(fail)}
 function del(k){saveLocal();if(sb)sb.from('proizvodi').delete().eq('id',k).eq('korisnik',K).then(chk).catch(fail)}
-function dayOf(k){if(!S.days[k])S.days[k]={items:[],water:0};return S.days[k]}
+function dayOf(k){if(!S.days[k])S.days[k]={items:[],water:0,wl:[]};if(!S.days[k].wl)S.days[k].wl=[];return S.days[k]}
+const syncedW={};
+function wSum(d){d.water=(d.wl||[]).reduce((a,x)=>a+x.ml,0)}
 async function saveDay(k){saveLocal();if(!sb)return;const d=dayOf(k);
   try{
     const rows=d.items.map((i,x)=>({id:i.id,korisnik:K,dan:k,redoslijed:x,vrijeme:i.t,naziv:i.n,kcal:i.k,opis:i.c||null,proizvod_id:i.pid||null}));
     const ids=new Set(rows.map(r=>r.id)),gone=[...(synced[k]||[])].filter(id=>!ids.has(id));
     if(rows.length)chk(await sb.from('unosi').upsert(rows));
     if(gone.length)chk(await sb.from('unosi').delete().in('id',gone).eq('korisnik',K));
+    const wr=(d.wl||[]).map((w,x)=>({id:w.id,korisnik:K,dan:k,redoslijed:x,vrijeme:w.t,naziv:w.n,ml:w.ml,proizvod_id:w.pid||null}));
+    const wids=new Set(wr.map(r=>r.id)),wgone=[...(syncedW[k]||[])].filter(id=>!wids.has(id));
+    if(wr.length)chk(await sb.from('voda_unosi').upsert(wr));
+    if(wgone.length)chk(await sb.from('voda_unosi').delete().in('id',wgone).eq('korisnik',K));
     chk(await sb.from('voda').upsert({korisnik:K,dan:k,ml:d.water}));
-    synced[k]=ids;status('Spremljeno');
+    synced[k]=ids;syncedW[k]=wids;status('Spremljeno');
   }catch(e){fail(e)}}
 const total=k=>(S.days[k]?.items||[]).reduce((a,i)=>a+i.k,0);
 const byPos=(a,b)=>((a[1].pos??1e9)-(b[1].pos??1e9))||a[1].name.localeCompare(b[1].name,'hr');
@@ -273,31 +281,36 @@ function render(){
   $('#dtitle').textContent=isT?'Danas':yest?'Jučer':dt.toLocaleDateString('hr-HR',{weekday:'long'}).replace(/^./,c=>c.toUpperCase());
   $('#date').textContent=dt.toLocaleDateString('hr-HR',{weekday:'long',day:'numeric',month:'long'});
   for(const b of document.querySelectorAll('.theme button'))b.classList.toggle('on',b.dataset.mode===document.documentElement.dataset.mode);
-  const tot=total(sel),left=st.kcal-tot;
-  $('#kcal').innerHTML=tot+'<small>kcal</small>';
-  $('#kbar').style.width=Math.min(100,tot/st.kcal*100)+'%';
-  $('#kgoal').textContent='Cilj '+st.kcal+' kcal';
-  $('#kleft').textContent=left>=0?'Ostalo '+left:'Preko '+(-left);
+  const dw=(S.days[sel]||{}).water||0;
+  if(tab==='drink'){const lw=st.water-dw;
+    $('#kcal').innerHTML=dw+'<small>ml</small>';$('#kbar').style.width=Math.min(100,dw/st.water*100)+'%';
+    $('#kgoal').textContent='Cilj '+st.water+' ml';$('#kleft').textContent=lw>=0?'Ostalo '+lw+' ml':'Preko '+(-lw)+' ml';
+  }else{const tot=total(sel),left=st.kcal-tot;
+    $('#kcal').innerHTML=tot+'<small>kcal</small>';$('#kbar').style.width=Math.min(100,tot/st.kcal*100)+'%';
+    $('#kgoal').textContent='Cilj '+st.kcal+' kcal';$('#kleft').textContent=left>=0?'Ostalo '+left:'Preko '+(-left);}
   for(const b of document.querySelectorAll('.tabs button'))b.classList.toggle('on',b.dataset.tab===tab);
   $('#waterbox').hidden=tab!=='drink';
   $('#qform').hidden=!(tab==='food'&&cat==='Ostalo');
-  const n=Math.max(1,Math.ceil(st.water/st.glass)),f=Math.round(d.water/st.glass);
+  const drink=tab==='drink',CUPS=10,f=Math.round(d.water/(st.water/CUPS));
   $('#wml').textContent=d.water+' ml';
-  $('#wgoal').textContent='Cilj '+st.water+' ml';
+  if(document.activeElement!==$('#wgoalin'))$('#wgoalin').value=st.water;
   $('#wleft').textContent=d.water>=st.water?'Cilj ispunjen':'Još '+(st.water-d.water)+' ml';
-  $('#wplus').textContent='+ čaša ('+st.glass+' ml)';
-  $('#cups').innerHTML=Array.from({length:Math.max(n,f)},(_,i)=>'<span class="cup'+(i<f?' on':'')+'"></span>').join('');
+  $('#cups').innerHTML=Array.from({length:Math.max(CUPS,f)},(_,i)=>'<span class="cup'+(i<f?' on':'')+'"></span>').join('');
+  $('.srch').hidden=$('.chipw').hidden=drink;$('#wlogbox').hidden=!drink;
+  $('#pcatl').hidden=drink;$('.pf .chk').hidden=drink;$('#pmll').hidden=!drink;if(drink){$('#kkl').hidden=true;$('#ptwo').hidden=true}else pkView();
+  const wl=d.wl||[];
+  $('#wlog').innerHTML=wl.length?wl.map((w,x)=>'<li><time>'+esc(w.t)+'</time><span>'+esc(w.n)+'</span><span class="k">'+esc(w.ml)+' ml</span><button data-wrm="'+x+'" aria-label="Makni">×</button></li>').join(''):'<li class="mut" style="display:block;padding:14px 0">Još ništa.</li>';
   const cats=CATS[tab];if(cat&&!cats.includes(cat))cat=null;
   const ch=$('#chips'),sl=ch.scrollLeft;
   ch.innerHTML=cats.map(c=>'<button data-cat="'+esc(c)+'" class="'+(c===cat?'on':'')+'">'+esc(c)+'</button>').join('');
   ch.scrollLeft=sl;
   $('#ptitle').textContent=tab==='food'?'Moja hrana':'Moja pića';
-  const cnt={};for(const i of d.items)if(i.pid)cnt[i.pid]=(cnt[i.pid]||0)+1;
+  const cnt={};for(const i of (drink?(d.wl||[]):d.items))if(i.pid)cnt[i.pid]=(cnt[i.pid]||0)+1;
   const qn=norm(q.trim());
-  const ps=qn?Object.entries(S.products).filter(([,p])=>p.type===tab&&norm(p.name).includes(qn)).sort((a,b)=>a[1].name.localeCompare(b[1].name,'hr')):cat?Object.entries(S.products).filter(([,p])=>p.type===tab&&p.cat===cat).sort(byPos):[];
+  const ps=drink?Object.entries(S.products).filter(([,p])=>p.type==='drink').sort(byPos):qn?Object.entries(S.products).filter(([,p])=>p.type===tab&&norm(p.name).includes(qn)).sort((a,b)=>a[1].name.localeCompare(b[1].name,'hr')):cat?Object.entries(S.products).filter(([,p])=>p.type===tab&&p.cat===cat).sort(byPos):[];
   $('#prods').className=editing?'editing':'';
-  $('#prods').innerHTML=ps.length?'<div class="grid">'+ps.map(([id,p])=>{const im=okImg(p.img);
-    return '<button class="prod" data-id="'+esc(id)+'"><span class="im"'+(im?' style="background-image:url(\''+esc(im)+'\')"':'')+'>'+(im?'':esc(p.name.charAt(0).toUpperCase()))+'</span><span class="tx"><b>'+esc(p.name)+'</b><span>'+(p.pk?kOf(p)+' kcal · 1 kom':p.g>0?kOf(p)+' kcal · '+esc(p.g)+(p.type==='drink'?' ml':' g'):'Upisuješ sam koliko')+'</span><span>'+(p.pk?'po komadu':esc(p.per100)+' kcal / 100'+(p.type==='drink'?' ml':' g'))+'</span></span>'+(cnt[id]&&!editing?'<span class="n">×'+cnt[id]+'</span>':'')+'</button>'}).join('')+'</div>':'<div class="empty">'+(qn?'Nema proizvoda za „'+esc(q.trim())+'”.':!cat?'Odaberi kategoriju iznad.':'Nema ničega u kategoriji '+esc(cat)+'.')+'</div>';
+  $('#prods').innerHTML=(ps.length||drink)?'<div class="grid">'+ps.map(([id,p])=>{const im=okImg(p.img);
+    return '<button class="prod" data-id="'+esc(id)+'"><span class="im"'+(im?' style="background-image:url(\''+esc(im)+'\')"':'')+'>'+(im?'':esc(p.name.charAt(0).toUpperCase()))+'</span><span class="tx"><b>'+esc(p.name)+'</b><span>'+(p.type==='drink'?esc(p.g)+' ml':p.pk?kOf(p)+' kcal · 1 kom':p.g>0?kOf(p)+' kcal · '+esc(p.g)+(p.type==='drink'?' ml':' g'):'Upisuješ sam koliko')+'</span><span>'+(p.type==='drink'?'voda':p.pk?'po komadu':esc(p.per100)+' kcal / 100'+(p.type==='drink'?' ml':' g'))+'</span></span>'+(cnt[id]&&!editing?'<span class="n">×'+cnt[id]+'</span>':'')+'</button>'}).join('')+(drink?'<button class="prod" data-ostalo="1"><span class="im">+</span><span class="tx"><b>Ostalo</b><span>upiši ml</span><span>voda</span></span></button>':'')+'</div>':'<div class="empty">'+(qn?'Nema proizvoda za „'+esc(q.trim())+'”.':!cat?'Odaberi kategoriju iznad.':'Nema ničega u kategoriji '+esc(cat)+'.')+'</div>';
   const pc=$('#pcat'),cur=pc.value,want=cats.includes(cur)?cur:(cat||cats[0]);
   pc.innerHTML=cats.map(c=>'<option'+(c===want?' selected':'')+'>'+esc(c)+'</option>').join('');
   $('#stitle').textContent=eid?'Postavke proizvoda — uređuješ: '+(S.products[eid]?.name||''):'Postavke proizvoda — dodaj novi';
@@ -306,7 +319,7 @@ function render(){
   const pic=$('#pic');pic.classList.toggle('has',!!img);pic.style.backgroundImage=img?'url("'+img+'")':'';pic.textContent=img?'Promijeni sliku':'Dodaj sliku';
   calcK();
   const ex=Object.entries(S.products).filter(([,p])=>p.type===tab).sort(byPos);
-  $('#exlist').innerHTML=ex.length?ex.map(([id,p])=>{const im=okImg(p.img);return '<button type="button" class="exi'+(id===eid?' on':'')+'" data-eid="'+esc(id)+'"><i'+(im?' style="background-image:url(\''+esc(im)+'\')"':'')+'>'+(im?'':esc(p.name.charAt(0).toUpperCase()))+'</i><b>'+esc(p.name)+'</b><span>'+(p.shared?'za sve · u bazi':p.pk?esc(p.kk)+' kcal/kom':esc(p.per100)+' kcal/100')+'</span></button>'}).join(''):'<p class="mut">Još nemaš proizvoda.</p>';
+  $('#exlist').innerHTML=ex.length?ex.map(([id,p])=>{const im=okImg(p.img);return '<button type="button" class="exi'+(id===eid?' on':'')+'" data-eid="'+esc(id)+'"><i'+(im?' style="background-image:url(\''+esc(im)+'\')"':'')+'>'+(im?'':esc(p.name.charAt(0).toUpperCase()))+'</i><b>'+esc(p.name)+'</b><span>'+(p.shared?'za sve · u bazi':p.type==='drink'?esc(p.g)+' ml':p.pk?esc(p.kk)+' kcal/kom':esc(p.per100)+' kcal/100')+'</span></button>'}).join(''):'<p class="mut">Još nemaš proizvoda.</p>';
   $('#ltitle').textContent=isT?'Pojedeno danas':'Pojedeno tog dana';
   $('#log').innerHTML=d.items.length?d.items.map((i,x)=>'<li><time>'+esc(i.t)+'</time><span>'+esc(i.n)+(i.c?'<small>'+esc(i.c)+'</small>':'')+'</span><span class="k">'+esc(i.k)+' kcal</span><button data-rm="'+x+'" aria-label="Makni">×</button></li>').join(''):'<li class="mut" style="display:block;padding:14px 0">Još ništa.</li>';
   $('#edit').textContent=editing?'Gotovo':'Uredi';$('#edit').classList.toggle('on',editing);
@@ -319,9 +332,9 @@ function render(){
 function calcK(){const a=parseFloat(String($('#p100').value).replace(',','.')),g=parseInt($('#pg').value,10);$('#pk').value=a>=0&&g>0?Math.round(a*g/100):g===0?'pitat će':''}
 function toast(msg,fn){$('#tmsg').textContent=msg;undoFn=fn;$('#undo').style.display=fn?'':'none';$('#toast').classList.add('show');clearTimeout(tt);tt=setTimeout(()=>$('#toast').classList.remove('show'),3500)}
 function guard(){if(!ready){status(sb?'Još se učitava ili nema veze s bazom…':'Aplikacija nije spojena na bazu');return false}return true}
-function clearForm(){eid=null;img='';$('#pname').value='';$('#p100').value='';$('#pg').value='100';$('#pimg').value='';$('#ppk').checked=false;$('#pkk').value='';pkView()}
+function clearForm(){eid=null;img='';$('#pname').value='';$('#p100').value='';$('#pg').value='100';$('#pimg').value='';$('#ppk').checked=false;$('#pkk').value='';$('#pml').value='';pkView()}
 function pkView(){const on=$('#ppk').checked;$('#kkl').hidden=!on;$('#ptwo').hidden=on}
-function loadForm(id){const p=S.products[id];eid=id;img=okImg(p.img);$('#pname').value=p.name;$('#p100').value=p.pk?'':p.per100;$('#pg').value=p.pk?100:p.g;$('#ppk').checked=!!p.pk;$('#pkk').value=p.pk?p.kk:'';pkView()}
+function loadForm(id){const p=S.products[id];eid=id;img=okImg(p.img);$('#pname').value=p.name;$('#p100').value=p.pk?'':p.per100;$('#pg').value=p.pk?100:p.g;$('#ppk').checked=!!p.pk;$('#pkk').value=p.pk?p.kk:'';$('#pml').value=p.type==='drink'?p.g:'';pkView()}
 
 /* kategorije: kotačić miša i povlačenje skrolaju udesno */
 {const ch=$('#chips');let down=false,sx=0,sl=0,moved=false;
@@ -335,10 +348,12 @@ function loadForm(id){const p=S.products[id];eid=id;img=okImg(p.img);$('#pname')
 $('#prods').addEventListener('click',e=>{
   if(!guard())return;
   const b=e.target.closest('.prod');if(!b)return;
+  if(b.dataset.ostalo){if(held){held=false;return}openW(null);return}
   const id=b.dataset.id,p=S.products[id];if(!p)return;
   if(editing&&p.shared){toast('Ovaj proizvod je za sve korisnike — mijenja se u bazi');return}
   if(editing){loadForm(id);$('#sett').open=true;render();$('#pcat').value=p.cat;$('#sett').scrollIntoView({behavior:'smooth',block:'start'});return}
   if(held){held=false;return}
+  if(p.type==='drink'){addW(p.name,p.g,id);return}
   if(p.pk){addP(id,1);return}
   if(!(p.g>0)){openG(id);return}
   addP(id,p.g);
@@ -358,6 +373,11 @@ $('#pimg').addEventListener('change',()=>{
 });
 $('#pform').addEventListener('submit',e=>{
   e.preventDefault();if(!guard())return;
+  if(tab==='drink'){const name=$('#pname').value.trim(),ml=parseInt($('#pml').value,10);
+    if(!name){status('Upiši naziv');return}if(!(ml>0)){status('Upiši količinu u ml');return}
+    const id=eid||'p_'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),old=S.products[id];
+    S.products[id]={name,per100:0,g:ml,pk:true,kk:0,type:'drink',cat:'Voda',img,...(old&&old.pos!=null?{pos:old.pos}:{})};
+    const was=!!eid;clearForm();editing=false;$('#sett').open=false;render();put(id,S.products[id]);toast((was?'Promijenjeno: ':'Spremljeno: ')+name);return}
   const pk=$('#ppk').checked,kk=parseFloat(String($('#pkk').value).replace(',','.'));
   const name=$('#pname').value.trim(),per100=pk?0:parseFloat(String($('#p100').value).replace(',','.')),g=pk?100:parseInt($('#pg').value,10),c=$('#pcat').value;
   if(!name){status('Upiši naziv');return}
@@ -371,20 +391,23 @@ $('#pform').addEventListener('submit',e=>{
 function addP(id,g){const p=S.products[id];if(!p)return;const kc=kcalFor(p,g),k=sel;
   dayOf(k).items.push({id:uid(),n:p.name,k:kc,c:qLbl(p,g)+' · '+p.cat,t:now(),pid:id});render();saveDay(k);
   toast('+'+p.name+' · '+qLbl(p,g)+' · '+kc+' kcal',()=>{const it=dayOf(k).items,i=it.map(x=>x.pid).lastIndexOf(id);if(i>-1)it.splice(i,1);render();saveDay(k)})}
-let gid=null,held=false,ht=null,hx=0,hy=0;
-function gCalc(){const p=S.products[gid];const g=parseFloat(String($('#gval').value).replace(',','.'));$('#gres').textContent=(p&&g>0?kcalFor(p,g):0)+' kcal'}
-function openG(id){const p=S.products[id];if(!p||!guard())return;gid=id;$('#gname').textContent=p.name;$('#ginfo').textContent=(p.pk?p.kk+' kcal po komadu — koliko komada?':p.per100+' kcal na 100'+(p.type==='drink'?' ml':' g')+' — koliko si '+(p.type==='drink'?'popio':'pojeo')+'?');
+let gid=null,gw=false,held=false,ht=null,hx=0,hy=0;
+function addW(n,ml,pid){const k=sel,d=dayOf(k),w={id:uid(),n,ml:Math.round(ml),t:now(),...(pid?{pid}:{})};d.wl.push(w);wSum(d);render();saveDay(k);
+  toast('+'+w.ml+' ml · '+n,()=>{const dd=dayOf(k),i=dd.wl.findIndex(x=>x.id===w.id);if(i>-1)dd.wl.splice(i,1);wSum(dd);render();saveDay(k)})}
+function openW(id){if(!guard())return;const p=id?S.products[id]:null;gw=true;gid=id;$('#gname').textContent=p?p.name:'Ostalo';$('#ginfo').textContent='Koliko ml si popio?';$('#gunit').textContent='ml';$('#gval').value=p?p.g:'';gCalc();$('#gmod').hidden=false;setTimeout(()=>{$('#gval').focus();$('#gval').select()},50)}
+function gCalc(){if(gw){const v=parseFloat(String($('#gval').value).replace(',','.'));$('#gres').textContent=(v>0?Math.round(v):0)+' ml';return}const p=S.products[gid];const g=parseFloat(String($('#gval').value).replace(',','.'));$('#gres').textContent=(p&&g>0?kcalFor(p,g):0)+' kcal'}
+function openG(id){const p=S.products[id];if(!p||!guard())return;if(p.type==='drink'){openW(id);return}gw=false;gid=id;$('#gname').textContent=p.name;$('#ginfo').textContent=(p.pk?p.kk+' kcal po komadu — koliko komada?':p.per100+' kcal na 100'+(p.type==='drink'?' ml':' g')+' — koliko si '+(p.type==='drink'?'popio':'pojeo')+'?');
   $('#gunit').textContent=p.pk?'kom':p.type==='drink'?'ml':'g';$('#gval').value=p.pk?1:p.g>0?p.g:'';gCalc();$('#gmod').hidden=false;setTimeout(()=>{$('#gval').focus();$('#gval').select()},50)}
-function closeG(){$('#gmod').hidden=true;gid=null}
+function closeG(){$('#gmod').hidden=true;gid=null;gw=false}
 $('#gval').addEventListener('input',gCalc);
 $('#gcancel').addEventListener('click',closeG);
 $('#gmod').addEventListener('click',e=>{if(e.target===$('#gmod'))closeG()});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#gmod').hidden)closeG()});
-$('#gform').addEventListener('submit',e=>{e.preventDefault();const g=parseFloat(String($('#gval').value).replace(',','.'));if(!(g>0)){$('#gval').focus();return}const id=gid;closeG();addP(id,Math.round(g*100)/100)});
+$('#gform').addEventListener('submit',e=>{e.preventDefault();const g=parseFloat(String($('#gval').value).replace(',','.'));if(!(g>0)){$('#gval').focus();return}const id=gid,w=gw;closeG();if(w){addW(id&&S.products[id]?S.products[id].name:'Ostalo',g,id);return}addP(id,Math.round(g*100)/100)});
 {const pr=$('#prods');
  const stop=()=>{clearTimeout(ht);ht=null;document.querySelectorAll('.prod.hold').forEach(x=>x.classList.remove('hold'))};
  pr.addEventListener('pointerdown',e=>{const b=e.target.closest('.prod');if(!b||editing||(e.button&&e.button!==0))return;held=false;hx=e.clientX;hy=e.clientY;b.classList.add('hold');
-   ht=setTimeout(()=>{ht=null;held=true;b.classList.remove('hold');if(navigator.vibrate)try{navigator.vibrate(15)}catch(_){}openG(b.dataset.id)},500)});
+   ht=setTimeout(()=>{ht=null;held=true;b.classList.remove('hold');if(navigator.vibrate)try{navigator.vibrate(15)}catch(_){}if(b.dataset.ostalo)openW(null);else openG(b.dataset.id)},500)});
  pr.addEventListener('pointermove',e=>{if(ht&&Math.hypot(e.clientX-hx,e.clientY-hy)>10)stop()});
  for(const ev of ['pointerup','pointercancel','pointerleave'])pr.addEventListener(ev,()=>{if(ht)stop()});
  pr.addEventListener('contextmenu',e=>{if(e.target.closest('.prod'))e.preventDefault()});
@@ -415,9 +438,9 @@ $('#log').addEventListener('click',e=>{
   const k=sel,d=dayOf(k),i=+b.dataset.rm,it=d.items.splice(i,1)[0];render();saveDay(k);
   toast('Maknuto: '+it.n,()=>{dayOf(k).items.splice(i,0,it);render();saveDay(k)});
 });
-const glass=()=>S.settings.glass||DEF.glass;
-$('#wplus').addEventListener('click',()=>{if(!guard())return;const k=sel;dayOf(k).water+=glass();render();saveDay(k)});
-$('#wminus').addEventListener('click',()=>{if(!guard())return;const k=sel,d=dayOf(k);d.water=Math.max(0,d.water-glass());render();saveDay(k)});
+$('#wlog').addEventListener('click',e=>{const b=e.target.closest('[data-wrm]');if(!b||!guard())return;const k=sel,d=dayOf(k),i=+b.dataset.wrm,w=d.wl.splice(i,1)[0];wSum(d);render();saveDay(k);
+  toast('Maknuto: '+w.ml+' ml',()=>{const dd=dayOf(k);dd.wl.splice(i,0,w);wSum(dd);render();saveDay(k)})});
+$('#wgoalin').addEventListener('change',()=>{if(!guard())return;const v=parseInt($('#wgoalin').value,10);if(v>0){S.settings={...DEF,...S.settings,water:v};put('settings',S.settings)}render()});
 $('#undo').addEventListener('click',()=>{if(undoFn)undoFn();undoFn=null;$('#toast').classList.remove('show')});
 let lastToday=today();
 document.addEventListener('visibilitychange',()=>{if(document.hidden)return;const t=today();if(t!==lastToday){if(sel===lastToday)sel=t;lastToday=t;$('#days').innerHTML=''}render()});
@@ -428,16 +451,19 @@ async function load(){
   if(!sb||!K)return;
   try{
     const from=daysAgo(DAYS+1);
-    const [p,u,v,st]=await Promise.all([
+    const [p,u,v,vu,st]=await Promise.all([
       sb.from('proizvodi').select('*').in('korisnik',[K,'all']),
       sb.from('unosi').select('*').eq('korisnik',K).gte('dan',from).order('dan').order('redoslijed'),
       sb.from('voda').select('*').eq('korisnik',K).gte('dan',from),
+      sb.from('voda_unosi').select('*').eq('korisnik',K).gte('dan',from).order('dan').order('redoslijed'),
       sb.from('postavke').select('*').eq('korisnik',K).maybeSingle()]).then(a=>a.map(chk));
     const N={products:{},days:{},settings:{...DEF}};
     for(const r of p.data)N.products[r.id]=fix({shared:r.korisnik==='all',name:r.naziv,per100:r.kcal_100g,g:r.gramaza,pk:r.po_komadu,kk:r.kcal_komad,pos:r.pozicija,type:r.vrsta,cat:r.kategorija,img:r.slika});
     for(const k in synced)delete synced[k];
     for(const r of u.data){const d=N.days[r.dan]||(N.days[r.dan]={items:[],water:0});d.items.push({id:r.id,n:String(r.naziv),k:+r.kcal||0,c:r.opis?String(r.opis):'',t:String(r.vrijeme||''),...(r.proizvod_id?{pid:String(r.proizvod_id)}:{})});(synced[r.dan]||(synced[r.dan]=new Set)).add(r.id)}
-    for(const r of v.data){(N.days[r.dan]||(N.days[r.dan]={items:[],water:0})).water=+r.ml||0}
+    for(const k in syncedW)delete syncedW[k];
+    for(const r of vu.data){const d=N.days[r.dan]||(N.days[r.dan]={items:[],water:0,wl:[]});(d.wl||(d.wl=[])).push({id:r.id,n:String(r.naziv),ml:+r.ml||0,t:String(r.vrijeme||''),...(r.proizvod_id?{pid:String(r.proizvod_id)}:{})});(syncedW[r.dan]||(syncedW[r.dan]=new Set)).add(r.id)}
+    for(const k in N.days){const d=N.days[k];if(!d.wl)d.wl=[];wSum(d)}
     if(st.data)N.settings={kcal:+st.data.cilj_kcal||DEF.kcal,water:+st.data.cilj_voda||DEF.water,glass:+st.data.casa_ml||DEF.glass,theme:st.data.tema||undefined};
     S=N;ready=true;saveLocal();
     if(S.settings.theme==='light'||S.settings.theme==='dark')setMode(S.settings.theme);
