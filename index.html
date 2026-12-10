@@ -82,6 +82,9 @@ input,select{font-size:16px;min-height:48px;border-radius:14px;border:1px solid 
 .pic{grid-row:span 2;width:96px;height:96px;border-radius:16px;border:1px dashed var(--mut);background:var(--bg) center/cover no-repeat;display:flex;align-items:center;justify-content:center;text-align:center;font-size:12px;color:var(--mut);cursor:pointer;overflow:hidden}
 .pic.has{border-style:solid;color:transparent}
 .pf label{display:grid;gap:4px;font-size:13px;color:var(--mut)}
+.pf .chk{grid-column:1/-1;display:flex;align-items:center;gap:10px;font-size:15px;color:var(--ink);min-height:44px}
+.pf .chk input{width:22px;min-height:22px;height:22px;accent-color:var(--ink)}
+.pf .kk{grid-column:1/-1}
 .pf .two{grid-column:1/-1;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
 .pf .acts{grid-column:1/-1;display:flex;gap:8px;flex-wrap:wrap}
 .pf .acts button{flex:1 1 30%;padding:0 12px}
@@ -116,9 +119,11 @@ input,select{font-size:16px;min-height:48px;border-radius:14px;border:1px solid 
     <input type="file" id="pimg" accept="image/*" hidden>
     <label>Naziv<input id="pname" maxlength="40" required></label>
     <label>Kategorija<select id="pcat"></select></label>
-    <div class="two">
-      <label>kcal na 100 g<input id="p100" inputmode="decimal" required></label>
-      <label>1 klik = g/ml<input id="pg" inputmode="numeric" value="100" required></label>
+    <label class="chk"><input type="checkbox" id="ppk"> Po komadu</label>
+    <label class="kk" id="kkl" hidden>kcal po komadu<input id="pkk" inputmode="decimal"></label>
+    <div class="two" id="ptwo">
+      <label>kcal na 100 g<input id="p100" inputmode="decimal"></label>
+      <label>1 klik = g/ml<input id="pg" inputmode="numeric" value="100"></label>
       <label>1 klik = kcal<input id="pk" disabled></label>
     </div>
     <div class="acts"><button class="pri" id="psave">Spremi proizvod</button><button type="button" id="pdel" hidden>Obriši</button><button type="button" id="pcancel" hidden>Odustani</button></div>
@@ -241,7 +246,7 @@ const fail=e=>{console.error(e);status('Greška pri spremanju — provjeri inter
 const chk=r=>{if(r&&r.error)throw r.error;return r};
 function put(k,v){saveLocal();if(!sb)return;
   if(k==='settings')sb.from('postavke').upsert({korisnik:K,cilj_kcal:v.kcal,cilj_voda:v.water,casa_ml:v.glass,tema:v.theme||null}).then(chk).catch(fail);
-  else sb.from('proizvodi').upsert({id:k,korisnik:K,naziv:v.name,kcal_100g:v.per100,gramaza:v.g,vrsta:v.type,kategorija:v.cat,slika:v.img||null}).then(chk).catch(fail)}
+  else sb.from('proizvodi').upsert({id:k,korisnik:K,naziv:v.name,kcal_100g:v.per100,gramaza:v.g,po_komadu:!!v.pk,kcal_komad:v.pk?v.kk:null,vrsta:v.type,kategorija:v.cat,slika:v.img||null}).then(chk).catch(fail)}
 function del(k){saveLocal();if(sb)sb.from('proizvodi').delete().eq('id',k).eq('korisnik',K).then(chk).catch(fail)}
 function dayOf(k){if(!S.days[k])S.days[k]={items:[],water:0};return S.days[k]}
 async function saveDay(k){saveLocal();if(!sb)return;const d=dayOf(k);
@@ -254,7 +259,9 @@ async function saveDay(k){saveLocal();if(!sb)return;const d=dayOf(k);
     synced[k]=ids;status('Spremljeno');
   }catch(e){fail(e)}}
 const total=k=>(S.days[k]?.items||[]).reduce((a,i)=>a+i.k,0);
-const kOf=p=>Math.round(p.per100*p.g/100);
+const kOf=p=>p.pk?Math.round(p.kk):Math.round(p.per100*p.g/100);
+const kcalFor=(p,q)=>p.pk?Math.round(p.kk*q):Math.round(p.per100*q/100);
+const qLbl=(p,q)=>p.pk?q+' kom':q+(p.type==='drink'?' ml':' g');
 const okImg=s=>typeof s==='string'&&(/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(s)||/^https:\/\/[^\s'"()<>\\]+$/.test(s.trim()))?s.trim():'';
 function setMode(m){document.documentElement.dataset.mode=m;try{localStorage.setItem('kv-mode',m)}catch(e){}}
 
@@ -287,7 +294,7 @@ function render(){
   const ps=Object.entries(S.products).filter(([,p])=>p.type===tab&&(cat==='Sve'||p.cat===cat)).sort((a,b)=>a[1].name.localeCompare(b[1].name,'hr'));
   $('#prods').className=editing?'editing':'';
   $('#prods').innerHTML=ps.length?'<div class="grid">'+ps.map(([id,p])=>{const im=okImg(p.img);
-    return '<button class="prod" data-id="'+esc(id)+'"><span class="im"'+(im?' style="background-image:url(\''+im+'\')"':'')+'>'+(im?'':esc(p.name.charAt(0).toUpperCase()))+'</span><span class="tx"><b>'+esc(p.name)+'</b><span>'+(p.g>0?kOf(p)+' kcal · '+esc(p.g)+(p.type==='drink'?' ml':' g'):'Upisuješ sam koliko')+'</span><span>'+esc(p.per100)+' kcal / 100'+(p.type==='drink'?' ml':' g')+'</span></span>'+(cnt[id]&&!editing?'<span class="n">×'+cnt[id]+'</span>':'')+'</button>'}).join('')+'</div>':'<div class="empty">'+(cat==='Sve'?'Dodaj prvi proizvod u postavkama iznad.':'Nema ničega u kategoriji '+esc(cat)+'.')+'</div>';
+    return '<button class="prod" data-id="'+esc(id)+'"><span class="im"'+(im?' style="background-image:url(\''+im+'\')"':'')+'>'+(im?'':esc(p.name.charAt(0).toUpperCase()))+'</span><span class="tx"><b>'+esc(p.name)+'</b><span>'+(p.pk?kOf(p)+' kcal · 1 kom':p.g>0?kOf(p)+' kcal · '+esc(p.g)+(p.type==='drink'?' ml':' g'):'Upisuješ sam koliko')+'</span><span>'+(p.pk?'po komadu':esc(p.per100)+' kcal / 100'+(p.type==='drink'?' ml':' g'))+'</span></span>'+(cnt[id]&&!editing?'<span class="n">×'+cnt[id]+'</span>':'')+'</button>'}).join('')+'</div>':'<div class="empty">'+(cat==='Sve'?'Dodaj prvi proizvod u postavkama iznad.':'Nema ničega u kategoriji '+esc(cat)+'.')+'</div>';
   const pc=$('#pcat'),cur=pc.value,want=cats.includes(cur)?cur:(cat!=='Sve'?cat:cats[0]);
   pc.innerHTML=cats.map(c=>'<option'+(c===want?' selected':'')+'>'+esc(c)+'</option>').join('');
   $('#stitle').textContent=eid?'Postavke proizvoda — uređuješ: '+(S.products[eid]?.name||''):'Postavke proizvoda — dodaj novi';
@@ -296,7 +303,7 @@ function render(){
   const pic=$('#pic');pic.classList.toggle('has',!!img);pic.style.backgroundImage=img?'url("'+img+'")':'';pic.textContent=img?'Promijeni sliku':'Dodaj sliku';
   calcK();
   const ex=Object.entries(S.products).filter(([,p])=>p.type===tab).sort((a,b)=>a[1].name.localeCompare(b[1].name,'hr'));
-  $('#exlist').innerHTML=ex.length?ex.map(([id,p])=>{const im=okImg(p.img);return '<button type="button" class="exi'+(id===eid?' on':'')+'" data-eid="'+esc(id)+'"><i'+(im?' style="background-image:url(\''+im+'\')"':'')+'>'+(im?'':esc(p.name.charAt(0).toUpperCase()))+'</i><b>'+esc(p.name)+'</b><span>'+(p.shared?'za sve · u bazi':esc(p.per100)+' kcal/100')+'</span></button>'}).join(''):'<p class="mut">Još nemaš proizvoda.</p>';
+  $('#exlist').innerHTML=ex.length?ex.map(([id,p])=>{const im=okImg(p.img);return '<button type="button" class="exi'+(id===eid?' on':'')+'" data-eid="'+esc(id)+'"><i'+(im?' style="background-image:url(\''+im+'\')"':'')+'>'+(im?'':esc(p.name.charAt(0).toUpperCase()))+'</i><b>'+esc(p.name)+'</b><span>'+(p.shared?'za sve · u bazi':p.pk?esc(p.kk)+' kcal/kom':esc(p.per100)+' kcal/100')+'</span></button>'}).join(''):'<p class="mut">Još nemaš proizvoda.</p>';
   $('#ltitle').textContent=isT?'Pojedeno danas':'Pojedeno tog dana';
   $('#log').innerHTML=d.items.length?d.items.map((i,x)=>'<li><time>'+esc(i.t)+'</time><span>'+esc(i.n)+(i.c?'<small>'+esc(i.c)+'</small>':'')+'</span><span class="k">'+esc(i.k)+' kcal</span><button data-rm="'+x+'" aria-label="Makni">×</button></li>').join(''):'<li class="mut" style="display:block;padding:14px 0">Još ništa.</li>';
   $('#edit').textContent=editing?'Gotovo':'Uredi';$('#edit').classList.toggle('on',editing);
@@ -309,7 +316,9 @@ function render(){
 function calcK(){const a=parseFloat(String($('#p100').value).replace(',','.')),g=parseInt($('#pg').value,10);$('#pk').value=a>=0&&g>0?Math.round(a*g/100):g===0?'pitat će':''}
 function toast(msg,fn){$('#tmsg').textContent=msg;undoFn=fn;$('#undo').style.display=fn?'':'none';$('#toast').classList.add('show');clearTimeout(tt);tt=setTimeout(()=>$('#toast').classList.remove('show'),3500)}
 function guard(){if(!ready){status(sb?'Još se učitava ili nema veze s bazom…':'Aplikacija nije spojena na bazu');return false}return true}
-function clearForm(){eid=null;img='';$('#pname').value='';$('#p100').value='';$('#pg').value='100';$('#pimg').value=''}
+function clearForm(){eid=null;img='';$('#pname').value='';$('#p100').value='';$('#pg').value='100';$('#pimg').value='';$('#ppk').checked=false;$('#pkk').value='';pkView()}
+function pkView(){const on=$('#ppk').checked;$('#kkl').hidden=!on;$('#ptwo').hidden=on}
+function loadForm(id){const p=S.products[id];eid=id;img=okImg(p.img);$('#pname').value=p.name;$('#p100').value=p.pk?'':p.per100;$('#pg').value=p.pk?100:p.g;$('#ppk').checked=!!p.pk;$('#pkk').value=p.pk?p.kk:'';pkView()}
 
 /* kategorije: kotačić miša i povlačenje skrolaju udesno */
 {const ch=$('#chips');let down=false,sx=0,sl=0,moved=false;
@@ -325,8 +334,9 @@ $('#prods').addEventListener('click',e=>{
   const b=e.target.closest('.prod');if(!b)return;
   const id=b.dataset.id,p=S.products[id];if(!p)return;
   if(editing&&p.shared){toast('Ovaj proizvod je za sve korisnike — mijenja se u bazi');return}
-  if(editing){eid=id;img=okImg(p.img);$('#pname').value=p.name;$('#p100').value=p.per100;$('#pg').value=p.g;$('#sett').open=true;render();$('#pcat').value=p.cat;$('#sett').scrollIntoView({behavior:'smooth',block:'start'});return}
+  if(editing){loadForm(id);$('#sett').open=true;render();$('#pcat').value=p.cat;$('#sett').scrollIntoView({behavior:'smooth',block:'start'});return}
   if(held){held=false;return}
+  if(p.pk){addP(id,1);return}
   if(!(p.g>0)){openG(id);return}
   addP(id,p.g);
 });
@@ -334,7 +344,7 @@ document.querySelector('.tabs').addEventListener('click',e=>{const b=e.target.cl
 document.querySelector('.theme').addEventListener('click',e=>{const b=e.target.closest('[data-mode]');if(!b)return;setMode(b.dataset.mode);render();if(ready&&K){S.settings={...DEF,...S.settings,theme:b.dataset.mode};put('settings',S.settings)}});
 $('#days').addEventListener('click',e=>{const b=e.target.closest('[data-day]');if(b){sel=b.dataset.day;render();window.scrollTo({top:0,behavior:'smooth'})}});
 $('#edit').addEventListener('click',()=>{editing=!editing;if(!editing)clearForm();render()});
-$('#p100').addEventListener('input',calcK);$('#pg').addEventListener('input',calcK);
+$('#ppk').addEventListener('change',pkView);$('#p100').addEventListener('input',calcK);$('#pg').addEventListener('input',calcK);
 $('#pimg').addEventListener('change',()=>{
   const f=$('#pimg').files[0];if(!f)return;
   const url=URL.createObjectURL(f),im=new Image();
@@ -344,26 +354,29 @@ $('#pimg').addEventListener('change',()=>{
 });
 $('#pform').addEventListener('submit',e=>{
   e.preventDefault();if(!guard())return;
-  const name=$('#pname').value.trim(),per100=parseFloat(String($('#p100').value).replace(',','.')),g=parseInt($('#pg').value,10),c=$('#pcat').value;
-  if(!name||!(per100>=0)||!(g>=0)){status('Upiši naziv, kcal na 100 g i koliko je jedan klik (0 = upisuješ sam)');return}
+  const pk=$('#ppk').checked,kk=parseFloat(String($('#pkk').value).replace(',','.'));
+  const name=$('#pname').value.trim(),per100=pk?0:parseFloat(String($('#p100').value).replace(',','.')),g=pk?100:parseInt($('#pg').value,10),c=$('#pcat').value;
+  if(!name){status('Upiši naziv');return}
+  if(pk&&!(kk>=0)){status('Upiši koliko kcal ima jedan komad');return}
+  if(!pk&&(!(per100>=0)||!(g>=0))){status('Upiši kcal na 100 g i koliko je jedan klik (0 = upisuješ sam)');return}
   const id=eid||'p_'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),old=S.products[id];
-  S.products[id]={name,per100,g,type:old?old.type:tab,cat:c,img};
+  S.products[id]={name,per100,g,pk,kk:pk?kk:0,type:old?old.type:tab,cat:c,img};
   const was=!!eid;clearForm();editing=false;$('#sett').open=false;render();put(id,S.products[id]);
   toast((was?'Promijenjeno: ':'Spremljeno: ')+name);
 });
-function addP(id,g){const p=S.products[id];if(!p)return;const kc=Math.round(p.per100*g/100),k=sel;
-  dayOf(k).items.push({id:uid(),n:p.name,k:kc,c:g+(p.type==='drink'?' ml':' g')+' · '+p.cat,t:now(),pid:id});render();saveDay(k);
-  toast('+'+p.name+' · '+g+(p.type==='drink'?' ml':' g')+' · '+kc+' kcal',()=>{const it=dayOf(k).items,i=it.map(x=>x.pid).lastIndexOf(id);if(i>-1)it.splice(i,1);render();saveDay(k)})}
+function addP(id,g){const p=S.products[id];if(!p)return;const kc=kcalFor(p,g),k=sel;
+  dayOf(k).items.push({id:uid(),n:p.name,k:kc,c:qLbl(p,g)+' · '+p.cat,t:now(),pid:id});render();saveDay(k);
+  toast('+'+p.name+' · '+qLbl(p,g)+' · '+kc+' kcal',()=>{const it=dayOf(k).items,i=it.map(x=>x.pid).lastIndexOf(id);if(i>-1)it.splice(i,1);render();saveDay(k)})}
 let gid=null,held=false,ht=null,hx=0,hy=0;
-function gCalc(){const p=S.products[gid];const g=parseFloat(String($('#gval').value).replace(',','.'));$('#gres').textContent=(p&&g>0?Math.round(p.per100*g/100):0)+' kcal'}
-function openG(id){const p=S.products[id];if(!p||!guard())return;gid=id;$('#gname').textContent=p.name;$('#ginfo').textContent=p.per100+' kcal na 100'+(p.type==='drink'?' ml':' g')+' — koliko si '+(p.type==='drink'?'popio':'pojeo')+'?';
-  $('#gunit').textContent=p.type==='drink'?'ml':'g';$('#gval').value=p.g>0?p.g:'';gCalc();$('#gmod').hidden=false;setTimeout(()=>{$('#gval').focus();$('#gval').select()},50)}
+function gCalc(){const p=S.products[gid];const g=parseFloat(String($('#gval').value).replace(',','.'));$('#gres').textContent=(p&&g>0?kcalFor(p,g):0)+' kcal'}
+function openG(id){const p=S.products[id];if(!p||!guard())return;gid=id;$('#gname').textContent=p.name;$('#ginfo').textContent=(p.pk?p.kk+' kcal po komadu — koliko komada?':p.per100+' kcal na 100'+(p.type==='drink'?' ml':' g')+' — koliko si '+(p.type==='drink'?'popio':'pojeo')+'?');
+  $('#gunit').textContent=p.pk?'kom':p.type==='drink'?'ml':'g';$('#gval').value=p.pk?1:p.g>0?p.g:'';gCalc();$('#gmod').hidden=false;setTimeout(()=>{$('#gval').focus();$('#gval').select()},50)}
 function closeG(){$('#gmod').hidden=true;gid=null}
 $('#gval').addEventListener('input',gCalc);
 $('#gcancel').addEventListener('click',closeG);
 $('#gmod').addEventListener('click',e=>{if(e.target===$('#gmod'))closeG()});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#gmod').hidden)closeG()});
-$('#gform').addEventListener('submit',e=>{e.preventDefault();const g=parseFloat(String($('#gval').value).replace(',','.'));if(!(g>0)){$('#gval').focus();return}const id=gid;closeG();addP(id,Math.round(g*10)/10)});
+$('#gform').addEventListener('submit',e=>{e.preventDefault();const g=parseFloat(String($('#gval').value).replace(',','.'));if(!(g>0)){$('#gval').focus();return}const id=gid;closeG();addP(id,Math.round(g*100)/100)});
 {const pr=$('#prods');
  const stop=()=>{clearTimeout(ht);ht=null;document.querySelectorAll('.prod.hold').forEach(x=>x.classList.remove('hold'))};
  pr.addEventListener('pointerdown',e=>{const b=e.target.closest('.prod');if(!b||editing||(e.button&&e.button!==0))return;held=false;hx=e.clientX;hy=e.clientY;b.classList.add('hold');
@@ -373,7 +386,7 @@ $('#gform').addEventListener('submit',e=>{e.preventDefault();const g=parseFloat(
  pr.addEventListener('contextmenu',e=>{if(e.target.closest('.prod'))e.preventDefault()});
 }
 $('#exlist').addEventListener('click',e=>{const b=e.target.closest('[data-eid]');if(!b)return;const id=b.dataset.eid,p=S.products[id];if(!p)return;if(p.shared){toast('Ovaj proizvod je za sve korisnike — mijenja se u bazi');return}
-  eid=id;img=okImg(p.img);$('#pname').value=p.name;$('#p100').value=p.per100;$('#pg').value=p.g;render();$('#pcat').value=p.cat;$('#sett').scrollIntoView({behavior:'smooth',block:'start'})});
+  loadForm(id);render();$('#pcat').value=p.cat;$('#sett').scrollIntoView({behavior:'smooth',block:'start'})});
 $('#pcancel').addEventListener('click',()=>{clearForm();render()});
 $('#pdel').addEventListener('click',()=>{if(!eid||!guard())return;const id=eid,p=S.products[id];delete S.products[id];clearForm();render();del(id);toast('Obrisano: '+p.name,()=>{S.products[id]=p;render();put(id,p)})});
 function qRow(){const d=document.createElement('div');d.className='qrow';d.innerHTML='<input class="qpn" maxlength="30" placeholder="Dio" aria-label="Naziv dijela"><input class="qpk" inputmode="numeric" placeholder="kcal" aria-label="Kalorije dijela"><button type="button" class="qrm" aria-label="Makni dio">×</button>';$('#qrows').appendChild(d);return d}
@@ -406,7 +419,7 @@ let lastToday=today();
 document.addEventListener('visibilitychange',()=>{if(document.hidden)return;const t=today();if(t!==lastToday){if(sel===lastToday)sel=t;lastToday=t;$('#days').innerHTML=''}render()});
 
 function fix(v){const per100=v.per100!=null?+v.per100||0:+v.kcal||0,g=v.per100!=null?(Number.isFinite(+v.g)&&+v.g>=0?+v.g:100):100;
-  return{name:String(v.name),per100,g,type:v.type==='drink'?'drink':'food',cat:v.cat==='Gotova jela'?'Fast food':String(v.cat||'Ostalo'),img:okImg(v.img),...(v.shared?{shared:true}:{})}}
+  return{name:String(v.name),per100,g,type:v.type==='drink'?'drink':'food',cat:v.cat==='Gotova jela'?'Fast food':String(v.cat||'Ostalo'),img:okImg(v.img),pk:!!v.pk,kk:+v.kk||0,...(v.shared?{shared:true}:{})}}
 async function load(){
   if(!sb||!K)return;
   try{
@@ -417,7 +430,7 @@ async function load(){
       sb.from('voda').select('*').eq('korisnik',K).gte('dan',from),
       sb.from('postavke').select('*').eq('korisnik',K).maybeSingle()]).then(a=>a.map(chk));
     const N={products:{},days:{},settings:{...DEF}};
-    for(const r of p.data)N.products[r.id]=fix({shared:r.korisnik==='all',name:r.naziv,per100:r.kcal_100g,g:r.gramaza,type:r.vrsta,cat:r.kategorija,img:r.slika});
+    for(const r of p.data)N.products[r.id]=fix({shared:r.korisnik==='all',name:r.naziv,per100:r.kcal_100g,g:r.gramaza,pk:r.po_komadu,kk:r.kcal_komad,type:r.vrsta,cat:r.kategorija,img:r.slika});
     for(const k in synced)delete synced[k];
     for(const r of u.data){const d=N.days[r.dan]||(N.days[r.dan]={items:[],water:0});d.items.push({id:r.id,n:String(r.naziv),k:+r.kcal||0,c:r.opis?String(r.opis):'',t:String(r.vrijeme||''),...(r.proizvod_id?{pid:String(r.proizvod_id)}:{})});(synced[r.dan]||(synced[r.dan]=new Set)).add(r.id)}
     for(const r of v.data){(N.days[r.dan]||(N.days[r.dan]={items:[],water:0})).water=+r.ml||0}
