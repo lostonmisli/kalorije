@@ -6,7 +6,7 @@
 <meta name="claude:search" content="Mobilna aplikacija za praćenje kalorija i vode s dvije velike kartice, Hrana i Piće. Proizvode upišeš sa slikom, kalorijama na 100 g i kategorijom, pa ih klikaš kao na meniju brze hrane — svaki klik doda još jednu porciju u dnevni brojač. Dolje biraš dan i vidiš traku kalorija; crna i bijela tema.">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
-<script>/*auto-update*/(function(){var V='1796916179';try{fetch(location.pathname+'?nc='+Date.now(),{cache:'no-store'}).then(function(r){return r.text()}).then(function(t){var m=t.match(/var V='([^']+)'/);if(m&&m[1]!==V&&m[1]!=='APPVER'){var u=new URL(location.href);if(u.searchParams.get('v')!==m[1]){u.searchParams.set('v',m[1]);location.replace(u.toString())}}}).catch(function(){})}catch(e){}})();</script>
+<script>/*auto-update*/(function(){var V='1796916415';try{fetch(location.pathname+'?nc='+Date.now(),{cache:'no-store'}).then(function(r){return r.text()}).then(function(t){var m=t.match(/var V='([^']+)'/);if(m&&m[1]!==V&&m[1]!=='APPVER'){var u=new URL(location.href);if(u.searchParams.get('v')!==m[1]){u.searchParams.set('v',m[1]);location.replace(u.toString())}}}).catch(function(){})}catch(e){}})();</script>
 <script>try{document.documentElement.dataset.mode=localStorage.getItem('kv-mode')||'dark'}catch(e){document.documentElement.dataset.mode='dark'}</script>
 <style>
 /* VOICE: osobni alat, miran i brz, jedna ruka na mobitelu
@@ -80,7 +80,7 @@ input,select{font-size:16px;min-height:48px;border-radius:14px;border:1px solid 
 .sett summary::after{content:"+";font-size:22px;font-weight:400}
 .sett[open] summary::after{content:"−"}
 .pf{display:grid;grid-template-columns:96px minmax(0,1fr);gap:10px;padding:0 16px 16px}
-.pic{grid-row:span 2;width:96px;height:96px;border-radius:16px;border:1px dashed var(--mut);background:var(--bg) center/cover no-repeat;display:flex;align-items:center;justify-content:center;text-align:center;font-size:12px;color:var(--mut);cursor:pointer;overflow:hidden}
+.pic{grid-row:span 2;width:96px;height:96px;border-radius:16px;border:1px dashed var(--mut);background:var(--bg) center/contain no-repeat;display:flex;align-items:center;justify-content:center;text-align:center;font-size:12px;color:var(--mut);cursor:pointer;overflow:hidden}
 .pic.has{border-style:solid;color:transparent}
 .pf label{display:grid;gap:4px;font-size:13px;color:var(--mut)}
 .pf .chk{grid-column:1/-1;display:flex;align-items:center;gap:10px;font-size:15px;color:var(--ink);min-height:44px}
@@ -95,7 +95,7 @@ input,select{font-size:16px;min-height:48px;border-radius:14px;border:1px solid 
 #exlist{display:grid;gap:6px;max-height:320px;overflow-y:auto}
 .exi{display:grid;grid-template-columns:44px minmax(0,1fr) auto;gap:10px;align-items:center;text-align:left;padding:6px 12px 6px 6px;background:var(--bg)}
 .exi.on{border-color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink)}
-.exi i{width:44px;height:44px;border-radius:10px;background:var(--card) center/cover no-repeat;display:flex;align-items:center;justify-content:center;font:700 18px 'Space Grotesk',sans-serif;font-style:normal;color:var(--mut)}
+.exi i{width:44px;height:44px;border-radius:10px;background:var(--card) center/contain no-repeat;display:flex;align-items:center;justify-content:center;font:700 18px 'Space Grotesk',sans-serif;font-style:normal;color:var(--mut)}
 .exi b{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .exi span{font-size:13px;color:var(--mut);white-space:nowrap}
 .srch{margin-top:12px}.srch input{background:var(--card)}
@@ -149,7 +149,7 @@ input,select{font-size:16px;min-height:48px;border-radius:14px;border:1px solid 
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
 .prod{position:relative;text-align:left;padding:0;overflow:hidden;display:flex;flex-direction:column;border-radius:18px;transition:transform .1s}
 .prod:active{transform:scale(.97)}
-.prod .im{aspect-ratio:4/3;width:100%;background:var(--bg) center/cover no-repeat;display:flex;align-items:center;justify-content:center;font:700 34px 'Space Grotesk',sans-serif;color:var(--mut)}
+.prod .im{aspect-ratio:4/3;width:100%;background:var(--bg) center/contain no-repeat;display:flex;align-items:center;justify-content:center;font:700 34px 'Space Grotesk',sans-serif;color:var(--mut)}
 .prod .tx{padding:10px 12px 12px;display:grid;gap:2px}
 .prod b{font-weight:600;line-height:1.25;overflow-wrap:anywhere}
 .prod span{color:var(--mut);font-size:13px;white-space:nowrap}
@@ -311,7 +311,7 @@ function render(){
   const ps=drink?Object.entries(S.products).filter(([,p])=>p.type==='drink').sort(byPos):qn?Object.entries(S.products).filter(([,p])=>p.type===tab&&norm(p.name).includes(qn)).sort((a,b)=>a[1].name.localeCompare(b[1].name,'hr')):cat?Object.entries(S.products).filter(([,p])=>p.type===tab&&p.cat===cat).sort(byPos):[];
   $('#prods').className=editing?'editing':'';
   $('#prods').innerHTML=(ps.length||drink)?'<div class="grid">'+ps.map(([id,p])=>{const im=okImg(p.img);
-    return '<button class="prod" data-id="'+esc(id)+'"><span class="im"'+(im?' style="background-image:url(\''+esc(im)+'\')"':'')+'>'+(im?'':esc(p.name.charAt(0).toUpperCase()))+'</span><span class="tx"><b>'+esc(p.name)+'</b><span>'+(p.type==='drink'?esc(p.g)+' ml':p.pk?kOf(p)+' kcal · 1 kom':p.g>0?kOf(p)+' kcal · '+esc(p.g)+(p.type==='drink'?' ml':' g'):'Prilagođeno')+'</span><span>'+(p.type==='drink'?'voda':p.pk?'po komadu':esc(p.per100)+' kcal / 100'+(p.type==='drink'?' ml':' g'))+'</span></span>'+(cnt[id]&&!editing?'<span class="n">×'+cnt[id]+'</span>':'')+'</button>'}).join('')+(drink?'<button class="prod" data-ostalo="1"><span class="im">+</span><span class="tx"><b>Ostalo</b><span></span><span></span></span></button>':'')+'</div>':'<div class="empty">'+(qn?'Nema proizvoda za „'+esc(q.trim())+'”.':!cat?'Odaberi kategoriju iznad.':'Nema ničega u kategoriji '+esc(cat)+'.')+'</div>';
+    return '<button class="prod" data-id="'+esc(id)+'"><span class="im"'+(im?' style="background-image:url(\''+esc(im)+'\')"':'')+'>'+(im?'':esc(p.name.charAt(0).toUpperCase()))+'</span><span class="tx"><b>'+esc(p.name)+'</b><span>'+(p.type==='drink'?esc(p.g)+' ml':p.pk?kOf(p)+' kcal · 1 kom':p.g>0?kOf(p)+' kcal · '+esc(p.g)+(p.type==='drink'?' ml':' g'):'Prilagođeno')+'</span><span>'+(p.type==='drink'?'':p.pk?'po komadu':esc(p.per100)+' kcal / 100'+(p.type==='drink'?' ml':' g'))+'</span></span>'+(cnt[id]&&!editing?'<span class="n">×'+cnt[id]+'</span>':'')+'</button>'}).join('')+(drink?'<button class="prod" data-ostalo="1"><span class="im">+</span><span class="tx"><b>Ostalo</b><span></span><span></span></span></button>':'')+'</div>':'<div class="empty">'+(qn?'Nema proizvoda za „'+esc(q.trim())+'”.':!cat?'Odaberi kategoriju iznad.':'Nema ničega u kategoriji '+esc(cat)+'.')+'</div>';
   const pc=$('#pcat'),cur=pc.value,want=cats.includes(cur)?cur:(cat||cats[0]);
   pc.innerHTML=cats.map(c=>'<option'+(c===want?' selected':'')+'>'+esc(c)+'</option>').join('');
   $('#stitle').textContent=eid?'Postavke proizvoda — uređuješ: '+(S.products[eid]?.name||''):'Postavke proizvoda — dodaj novi';
