@@ -11,7 +11,7 @@
 <meta name="claude:search" content="Mobilna aplikacija za praćenje kalorija i vode s dvije velike kartice, Hrana i Piće. Proizvode upišeš sa slikom, kalorijama na 100 g i kategorijom, pa ih klikaš kao na meniju brze hrane — svaki klik doda još jednu porciju u dnevni brojač. Dolje biraš dan i vidiš traku kalorija; crna i bijela tema.">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
-<script>/*auto-update*/(function(){var V='1796998084';try{fetch(location.pathname+'?nc='+Date.now(),{cache:'no-store'}).then(function(r){return r.text()}).then(function(t){var m=t.match(/var V='([^']+)'/);if(m&&m[1]!==V&&m[1]!=='APPVER'){var u=new URL(location.href);if(u.searchParams.get('v')!==m[1]){u.searchParams.set('v',m[1]);location.replace(u.toString())}}}).catch(function(){})}catch(e){}})();</script>
+<script>/*auto-update*/(function(){var V='1797116752';try{fetch(location.pathname+'?nc='+Date.now(),{cache:'no-store'}).then(function(r){return r.text()}).then(function(t){var m=t.match(/var V='([^']+)'/);if(m&&m[1]!==V&&m[1]!=='APPVER'){var u=new URL(location.href);if(u.searchParams.get('v')!==m[1]){u.searchParams.set('v',m[1]);location.replace(u.toString())}}}).catch(function(){})}catch(e){}})();</script>
 <script>try{document.documentElement.dataset.mode=localStorage.getItem('kv-mode')||'dark'}catch(e){document.documentElement.dataset.mode='dark'}</script>
 <style>
 /* VOICE: osobni alat, miran i brz, jedna ruka na mobitelu
@@ -151,6 +151,7 @@ input,select{font-size:16px;min-height:48px;border-radius:14px;border:1px solid 
 <style>
 .hd{display:flex;justify-content:space-between;align-items:center}
 .hd button{min-height:36px;padding:0 14px;font-size:14px}
+.hdr{display:flex;gap:8px;align-items:center}.hdr select{min-height:36px;width:auto;font-size:14px;padding:0 8px;background:var(--card)}
 .hd button.on{background:var(--ink);color:var(--inv)}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
 .prod{position:relative;text-align:left;padding:0;overflow:hidden;display:flex;flex-direction:column;border-radius:18px;transition:transform .1s;border:1px solid var(--line);background:var(--card);cursor:pointer}
@@ -178,7 +179,7 @@ input,select{font-size:16px;min-height:48px;border-radius:14px;border:1px solid 
 .sheet .acts{display:grid;grid-template-columns:1fr 2fr;gap:8px}
 .empty{padding:18px;border:1px dashed var(--line);border-radius:14px;color:var(--mut);text-align:center}
 </style>
-<div class="hd"><h2 id="ptitle">Moja hrana</h2><button id="edit">Uredi</button></div>
+<div class="hd"><h2 id="ptitle">Moja hrana</h2><div class="hdr"><select id="psort" aria-label="Redoslijed"><option value="pos">Zadano</option><option value="desc">Najviše kcal/100 g</option><option value="asc">Najmanje kcal/100 g</option></select><button id="edit">Uredi</button></div></div>
 <div id="prods"></div>
 <section id="wlogbox" hidden><h2>Popijeno</h2><ul class="log" id="wlog"></ul></section>
 
@@ -251,6 +252,7 @@ let sb=null,K='',ready=false,editing=false,undoFn=null,tt=null;
 const synced={};
 const uid=()=>crypto.randomUUID?crypto.randomUUID():Date.now().toString(36)+Math.random().toString(36).slice(2);
 const daysAgo=n=>{const d=new Date();d.setDate(d.getDate()-n);return key(d)};
+let srt='pos';try{srt=localStorage.getItem('kv-sort')||'pos'}catch(e){}
 let sel=today(),tab='food',cat=null,q='',eid=null,img='';
 const norm=t=>String(t).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/đ/g,'d');
 
@@ -280,6 +282,7 @@ async function saveDay(k){saveLocal();if(!sb)return;const d=dayOf(k);
     synced[k]=ids;syncedW[k]=wids;status('Spremljeno');
   }catch(e){fail(e)}}
 const total=k=>(S.days[k]?.items||[]).reduce((a,i)=>a+i.k,0);
+const byKcal=(a,b)=>{const x=a[1],y=b[1];if(!!x.pk!==!!y.pk)return x.pk?1:-1;if(x.pk)return a[1].name.localeCompare(b[1].name,'hr');return (srt==='desc'?y.per100-x.per100:x.per100-y.per100)||x.name.localeCompare(y.name,'hr')};
 const byPos=(a,b)=>((a[1].pos??1e9)-(b[1].pos??1e9))||a[1].name.localeCompare(b[1].name,'hr');
 const kOf=p=>p.pk?Math.round(p.kk):Math.round(p.per100*p.g/100);
 const kcalFor=(p,q)=>p.pk?Math.round(p.kk*q):Math.round(p.per100*q/100);
@@ -308,7 +311,7 @@ function render(){
   if(document.activeElement!==$('#wgoalin'))$('#wgoalin').value=st.water;
   $('#wleft').textContent=d.water>=st.water?'Cilj ispunjen':'Još '+(st.water-d.water)+' ml';
   $('#cups').innerHTML=Array.from({length:Math.max(CUPS,f)},(_,i)=>'<span class="cup'+(i<f?' on':'')+'"></span>').join('');
-  $('.srch').hidden=$('.chipw').hidden=drink;$('#wlogbox').hidden=!drink;
+  $('.srch').hidden=$('.chipw').hidden=$('#psort').hidden=drink;$('#wlogbox').hidden=!drink;
   $('#pcatl').hidden=drink;$('.pf .chk').hidden=drink;$('#pmll').hidden=!drink;if(drink){$('#kkl').hidden=true;$('#ptwo').hidden=true}else pkView();
   const wl=d.wl||[];
   $('#wlog').innerHTML=wl.length?wl.map((w,x)=>'<li><time>'+esc(w.t)+'</time><span>'+esc(w.n)+'</span><span class="k">'+esc(w.ml)+' ml</span><button data-wrm="'+x+'" aria-label="Makni">×</button></li>').join(''):'<li class="mut" style="display:block;padding:14px 0">Još ništa.</li>';
@@ -319,7 +322,7 @@ function render(){
   $('#ptitle').textContent=tab==='food'?'Moja hrana':'Moja pića';
   const cnt={};for(const i of (drink?(d.wl||[]):d.items))if(i.pid)cnt[i.pid]=(cnt[i.pid]||0)+1;
   const qn=norm(q.trim());
-  const ps=drink?Object.entries(S.products).filter(([,p])=>p.type==='drink').sort(byPos):qn?Object.entries(S.products).filter(([,p])=>p.type===tab&&norm(p.name).includes(qn)).sort((a,b)=>a[1].name.localeCompare(b[1].name,'hr')):cat?Object.entries(S.products).filter(([,p])=>p.type===tab&&p.cat===cat).sort(byPos):[];
+  const ps=drink?Object.entries(S.products).filter(([,p])=>p.type==='drink').sort(byPos):qn?Object.entries(S.products).filter(([,p])=>p.type===tab&&norm(p.name).includes(qn)).sort((a,b)=>a[1].name.localeCompare(b[1].name,'hr')):cat?Object.entries(S.products).filter(([,p])=>p.type===tab&&p.cat===cat).sort(srt==='pos'?byPos:byKcal):[];
   $('#prods').className=editing?'editing':'';
   $('#prods').innerHTML=(ps.length||drink)?'<div class="grid">'+ps.map(([id,p])=>{const im=okImg(p.img);
     return '<div class="prod" role="button" tabindex="0" data-id="'+esc(id)+'"><span class="im"'+(im?' style="background-image:url(\''+esc(im)+'\')"':'')+'>'+(im?'':esc(p.name.charAt(0).toUpperCase()))+'</span><span class="tx"><b>'+esc(p.name)+'</b><span>'+(p.type==='drink'?esc(p.g)+' ml':p.pk?kOf(p)+' kcal · 1 kom':p.g>0?kOf(p)+' kcal · '+esc(p.g)+(p.type==='drink'?' ml':' g'):'Prilagođeno')+'</span><span>'+(p.type==='drink'?'':p.pk?'po komadu':esc(p.per100)+' kcal / 100'+(p.type==='drink'?' ml':' g'))+'</span></span>'+(cnt[id]&&!editing?'<span class="n">×'+cnt[id]+'</span>':'')+'</div>'}).join('')+(drink?'<button class="prod" data-ostalo="1"><span class="im">+</span><span class="tx"><b>Ostalo</b><span></span><span></span></span></button>':'')+'</div>':'<div class="empty">'+(qn?'Nema proizvoda za „'+esc(q.trim())+'”.':!cat?'Odaberi kategoriju iznad.':'Nema ničega u kategoriji '+esc(cat)+'.')+'</div>';
@@ -376,6 +379,7 @@ document.querySelector('.tabs').addEventListener('click',e=>{const b=e.target.cl
 document.querySelector('.theme').addEventListener('click',e=>{const b=e.target.closest('[data-mode]');if(!b)return;setMode(b.dataset.mode);render();if(ready&&K){S.settings={...DEF,...S.settings,theme:b.dataset.mode};put('settings',S.settings)}});
 $('#days').addEventListener('click',e=>{const b=e.target.closest('[data-day]');if(b){sel=b.dataset.day;render();window.scrollTo({top:0,behavior:'smooth'})}});
 $('#edit').addEventListener('click',()=>{editing=!editing;if(!editing)clearForm();render()});
+$('#psort').value=srt;$('#psort').addEventListener('change',()=>{srt=$('#psort').value;try{localStorage.setItem('kv-sort',srt)}catch(e){}render()});
 $('#q').addEventListener('input',()=>{q=$('#q').value;render()});
 $('#ppk').addEventListener('change',pkView);$('#p100').addEventListener('input',calcK);$('#pg').addEventListener('input',calcK);
 $('#pimg').addEventListener('change',()=>{
